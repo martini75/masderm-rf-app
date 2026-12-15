@@ -52,7 +52,7 @@ struct MainTabView: View {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        isShowingFullScreenVideo(in: window) ? .allButUpsideDown : .portrait
+        OrientationLock.allowLandscape || isShowingFullScreenVideo(in: window) ? .allButUpsideDown : .portrait
     }
 
     private func isShowingFullScreenVideo(in window: UIWindow?) -> Bool {
@@ -63,5 +63,35 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             vc = current.presentedViewController
         }
         return false
+    }
+}
+
+/// Permite girar a horizontal solo mientras se ve un vídeo a pantalla completa.
+@MainActor enum OrientationLock {
+    static var allowLandscape = false
+
+    static func allowRotation() {
+        allowLandscape = true
+        refresh()
+    }
+
+    private static func refresh() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                var vc = window.rootViewController
+                while let current = vc {
+                    current.setNeedsUpdateOfSupportedInterfaceOrientations()
+                    vc = current.presentedViewController
+                }
+            }
+        }
+    }
+
+    static func backToPortrait() {
+        allowLandscape = false
+        guard let scene = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) as? UIWindowScene
+        else { return }
+        refresh()
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
     }
 }
