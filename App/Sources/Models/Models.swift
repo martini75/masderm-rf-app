@@ -1,0 +1,231 @@
+import Foundation
+import SwiftData
+import DeviceKnowledge
+import PlanEngine
+
+// Modelo de datos mínimo del prompt maestro (sección 7).
+// Las 7 funciones y sus reglas NO son entidades: viven en DeviceKnowledge.
+
+enum Goal: String, Codable, CaseIterable, Identifiable {
+    case firmness, wrinkles, oval, eyeContour, radiance, maintenance
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .firmness: "Firmeza"
+        case .wrinkles: "Arrugas"
+        case .oval: "Óvalo facial"
+        case .eyeContour: "Contorno de ojos"
+        case .radiance: "Luminosidad"
+        case .maintenance: "Mantenimiento"
+        }
+    }
+    var suggestedTemplate: PlanTemplateID {
+        switch self {
+        case .firmness: .firmness
+        case .wrinkles: .antiWrinkle
+        case .oval: .ovalAndNeck
+        case .eyeContour: .eyeContour
+        case .radiance, .maintenance: .official
+        }
+    }
+}
+
+enum SkinType: String, Codable, CaseIterable, Identifiable {
+    case dry, normal, combination, oily
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .dry: "Seca"
+        case .normal: "Normal"
+        case .combination: "Mixta"
+        case .oily: "Grasa"
+        }
+    }
+}
+
+@Model
+final class UserProfile {
+    var name: String
+    var goalsRaw: [String]
+    var skinTypeRaw: String
+    var sensitiveSkin: Bool
+    var usesRetinoidsOrAcids: Bool
+    var contraindicationsRaw: [String]
+    var contraindicationsAnsweredAt: Date
+    var lastAestheticProcedure: Date?
+    var ownedProductIDs: [String]
+    var preferredHour: Int
+    var preferredWeekdays: [Int]
+    var onboardingCompleted: Bool
+
+    init(name: String = "", goals: [Goal] = [], skinType: SkinType = .normal) {
+        self.name = name
+        self.goalsRaw = goals.map(\.rawValue)
+        self.skinTypeRaw = skinType.rawValue
+        self.sensitiveSkin = false
+        self.usesRetinoidsOrAcids = false
+        self.contraindicationsRaw = []
+        self.contraindicationsAnsweredAt = .now
+        self.lastAestheticProcedure = nil
+        self.ownedProductIDs = []
+        self.preferredHour = 21
+        self.preferredWeekdays = [1, 3, 5]
+        self.onboardingCompleted = false
+    }
+
+    var goals: [Goal] {
+        get { goalsRaw.compactMap(Goal.init(rawValue:)) }
+        set { goalsRaw = newValue.map(\.rawValue) }
+    }
+
+    var contraindications: Set<Contraindication> {
+        get { Set(contraindicationsRaw.compactMap(Contraindication.init(rawValue:))) }
+        set { contraindicationsRaw = newValue.map(\.rawValue).sorted() }
+    }
+
+    var eligibility: Eligibility {
+        Eligibility(contraindications: contraindications,
+                    lastAestheticProcedure: lastAestheticProcedure.map { LocalDay($0) })
+    }
+
+    /// Volver a preguntar cada 6 meses.
+    var needsContraindicationRecheck: Bool {
+        let limit = Calendar.current.date(byAdding: .month, value: SafetyLimits.contraindicationRecheckMonths,
+                                          to: contraindicationsAnsweredAt) ?? .distantFuture
+        return Date.now >= limit
+    }
+}
+
+@Model
+final class DeviceRecord {
+    var purchaseDate: Date?
+    var serialNumber: String?
+    var lastLevelByFunction: [String: Int]
+    var usedSecondsSinceCharge: Int
+    var lastChargeAt: Date?
+
+    init() {
+        lastLevelByFunction = [:]
+        usedSecondsSinceCharge = 0
+    }
+}
+
+@Model
+final class StoredPlan {
+    var createdAt: Date
+    var data: Data
+
+    init(plan: Plan) {
+        createdAt = .now
+        data = (try? JSONEncoder().encode(plan)) ?? Data()
+    }
+
+    var plan: Plan? {
+        get { try? JSONDecoder().decode(Plan.self, from: data) }
+        set { if let newValue, let d = try? JSONEncoder().encode(newValue) { data = d } }
+    }
+}
+
+@Model
+final class SessionLog {
+    var date: Date
+    var recipeID: String
+    var recipeName: String
+    @Relationship(deleteRule: .cascade) var runs: [FunctionRun]
+    var comfort: Int
+    var redness: Bool
+    var heat: Bool
+    var itching: Bool
+    var note: String
+
+    init(date: Date = .now, recipe: SessionRecipe) {
+        self.date = date
+        self.recipeID = recipe.id
+        self.recipeName = recipe.name
+        self.runs = []
+        self.comfort = 4
+        self.redness = false
+        self.heat = false
+        self.itching = false
+        self.note = ""
+    }
+
+    var totalSeconds: Int { runs.reduce(0) { $0 + $1.seconds } }
+    var hasIrritation: Bool { redness || heat || itching }
+}
+
+@Model
+final class FunctionRun {
+    var functionRaw: String
+    var level: Int?
+    var seconds: Int
+    var vibration: Bool
+    var productID: String?
+
+    init(function: DeviceFunction, level: Int?, seconds: Int, vibration: Bool = true) {
+        functionRaw = function.rawValue
+        self.level = level
+        self.seconds = seconds
+        self.vibration = function.vibrates && vibration
+        productID = function.recommendedProductID
+    }
+
+    var function: DeviceFunction { DeviceFunction(rawValue: functionRaw) ?? .cool }
+}
+
+@Model
+final class SkinCheck {
+    var date: Date
+    var firmness: Int
+    var wrinkles: Int
+    var radiance: Int
+    var hydration: Int
+    var irritation: Int
+
+    init(date: Date = .now, firmness: Int = 3, wrinkles: Int = 3, radiance: Int = 3, hydration: Int = 3, irritation: Int = 1) {
+        self.date = date
+        self.firmness = firmness
+        self.wrinkles = wrinkles
+        self.radiance = radiance
+        self.hydration = hydration
+        self.irritation = irritation
+    }
+}
+
+@Model
+final class ProgressPhoto {
+    var date: Date
+    /// Se guarda en el dispositivo; nunca se sube sin permiso explícito.
+    @Attribute(.externalStorage) var imageData: Data
+
+    init(date: Date = .now, imageData: Data) {
+        self.date = date
+        self.imageData = imageData
+    }
+}
+
+@Model
+final class ProductStock {
+    var productID: String
+    var openedAt: Date
+    var sessionsUsed: Int
+
+    init(productID: String, openedAt: Date = .now) {
+        self.productID = productID
+        self.openedAt = openedAt
+        self.sessionsUsed = 0
+    }
+}
+
+@Model
+final class ChargeEvent {
+    var date: Date
+    init(date: Date = .now) { self.date = date }
+}
+
+enum AppSchema {
+    static let models: [any PersistentModel.Type] = [
+        UserProfile.self, DeviceRecord.self, StoredPlan.self, SessionLog.self, FunctionRun.self,
+        SkinCheck.self, ProgressPhoto.self, ProductStock.self, ChargeEvent.self,
+    ]
+}

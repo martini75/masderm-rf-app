@@ -1,0 +1,189 @@
+import SwiftUI
+import SwiftData
+import Brand
+import PlanEngine
+
+/// Vista mensual con código de color por tipo de día, racha y cumplimiento sin culpabilizar.
+struct PlanCalendarView: View {
+    @Environment(\.brand) private var brand
+    @Environment(\.modelContext) private var context
+    @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
+    @Query private var profiles: [UserProfile]
+    @State private var monthOffset = 0
+    @State private var selected: LocalDay?
+    @State private var showTemplates = false
+
+    private var plan: Plan? { plans.first?.plan }
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    if let plan {
+                        HStack {
+                            SectionTitle(PlanTemplate.template(plan.templateID).name)
+                            if plan.isDraft { BrandTag("Borrador") }
+                        }
+                        if plan.isDraft {
+                            Text("Falta la asignación exacta por día del manual. De momento: Sesión A y B en noches alternas y COOL el resto.")
+                                .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                        }
+                        stats(plan)
+                    }
+                    monthHeader
+                    weekdayHeader
+                    LazyVGrid(columns: columns, spacing: 4) {
+                        ForEach(Array(monthCells.enumerated()), id: \.offset) { dayCell($0.element) }
+                    }
+                    DayKindLegend()
+                    if let selected, let plan { dayDetail(selected, plan) }
+                    Button("Cambiar de plan") { showTemplates = true }.buttonStyle(.brandSecondary)
+                }
+                .padding(20)
+            }
+            .navigationTitle("Calendario")
+            .sheet(isPresented: $showTemplates) { templatePicker }
+        }
+    }
+
+    private func stats(_ plan: Plan) -> some View {
+        let today = LocalDay(.now)
+        let past = plan.sessions.filter { $0.day < today && $0.recipe.isFullSession }
+        let done = past.filter { $0.status == .done }.count
+        let pct = past.isEmpty ? 100 : done * 100 / past.count
+        return HStack(spacing: 12) {
+            statBox("\(streak(plan))", "racha de sesiones")
+            statBox("\(pct) %", "del plan cumplido")
+        }
+    }
+
+    private func streak(_ plan: Plan) -> Int {
+        var count = 0
+        for s in plan.sessions.filter({ $0.recipe.isFullSession && $0.day < LocalDay(.now) }).reversed() {
+            if s.status == .done { count += 1 } else { break }
+        }
+        return count
+    }
+
+    private func statBox(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(value).font(brand.font(.title, weight: .light))
+            Text(label).font(brand.font(.caption)).foregroundStyle(brand.inkSecondary)
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(brand.surfaceMuted)
+    }
+
+    // MARK: Mes
+
+    private var monthStart: Date {
+        let cal = Calendar.current
+        let base = cal.date(from: cal.dateComponents([.year, .month], from: .now))!
+        return cal.date(byAdding: .month, value: monthOffset, to: base)!
+    }
+
+    private var monthHeader: some View {
+        HStack {
+            Button { monthOffset -= 1 } label: { Image(systemName: "chevron.left") }
+            Spacer()
+            Text(monthStart.formatted(.dateTime.month(.wide).year()).capitalized).font(brand.font(.headline))
+            Spacer()
+            Button { monthOffset += 1 } label: { Image(systemName: "chevron.right") }
+        }
+        .foregroundStyle(brand.ink)
+    }
+
+    private var weekdayHeader: some View {
+        HStack {
+            ForEach(["L", "M", "X", "J", "V", "S", "D"], id: \.self) {
+                Text($0).font(brand.font(.caption)).foregroundStyle(brand.inkSecondary).frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    /// Celdas del mes empezando en lunes (nil = hueco).
+    private var monthCells: [LocalDay?] {
+        let first = LocalDay(monthStart)
+        let days = Calendar.current.range(of: .day, in: .month, for: monthStart)!.count
+        let lead = first.isoWeekday - 1
+        return Array(repeating: nil, count: lead) + (0..<days).map { first.adding(days: $0) }
+    }
+
+    @ViewBuilder private func dayCell(_ day: LocalDay?) -> some View {
+        if let day {
+            let s = plan?.session(on: day)
+            let isToday = day == LocalDay(.now)
+            Button { selected = day } label: {
+                Text("\(Calendar.current.component(.day, from: day.date()))")
+                    .font(brand.font(.callout, weight: isToday ? .bold : .regular))
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .foregroundStyle(foreground(s))
+                    .background(background(s))
+                    .overlay(isToday ? Rectangle().stroke(brand.ink, lineWidth: 1) : nil)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(day.date().formatted(date: .complete, time: .omitted)): \(s?.recipe.name ?? "descanso")")
+        } else {
+            Color.clear.frame(minHeight: 40)
+        }
+    }
+
+    private func background(_ s: ScheduledSession?) -> Color {
+        guard let s else { return .clear }
+        switch s.status {
+        case .done: return brand.ink
+        case .skipped: return brand.inkSecondary.opacity(0.3)
+        case .planned: return s.recipe.isFullSession ? brand.coral : brand.coralSoft.opacity(0.35)
+        }
+    }
+
+    private func foreground(_ s: ScheduledSession?) -> Color {
+        guard let s else { return brand.ink }
+        return (s.status == .done || (s.status == .planned && s.recipe.isFullSession)) ? .white : brand.ink
+    }
+
+    @ViewBuilder private func dayDetail(_ day: LocalDay, _ plan: Plan) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(day.date().formatted(date: .complete, time: .omitted).capitalized).font(brand.font(.headline))
+            if let s = plan.session(on: day) {
+                Text(s.recipe.name).font(brand.font(.body, weight: .semibold))
+                Text(s.recipe.functionsSummary).font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
+                if s.status == .planned, day >= LocalDay(.now), s.recipe.isFullSession {
+                    Button("No puedo esa noche") { skip(day) }.buttonStyle(.brandSecondary)
+                }
+            } else {
+                Text("Descanso").font(brand.font(.callout))
+            }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(brand.surfaceMuted)
+    }
+
+    private func skip(_ day: LocalDay) {
+        guard let stored = plans.first, let plan = stored.plan else { return }
+        stored.plan = PlanEngine.skip(day, in: plan, eligibility: profiles.first?.eligibility ?? .init())
+        try? context.save()
+    }
+
+    private var templatePicker: some View {
+        NavigationStack {
+            List(PlanTemplate.all) { t in
+                Button {
+                    let profile = profiles.first
+                    let new = PlanEngine.generate(PlanRequest(
+                        template: t.id, start: LocalDay(.now),
+                        weekdays: profile.map { Set($0.preferredWeekdays) },
+                        eligibility: profile?.eligibility ?? .init()))
+                    context.insert(StoredPlan(plan: new))
+                    try? context.save()
+                    showTemplates = false
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(t.name).font(brand.font(.headline, weight: .semibold)).foregroundStyle(brand.ink)
+                        Text(t.summary).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                    }
+                }
+            }
+            .navigationTitle("Planes")
+        }
+    }
+}

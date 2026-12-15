@@ -1,0 +1,68 @@
+# Genera el proyecto de Xcode con XcodeGen:  brew install xcodegen && xcodegen
+name: MasdermRF
+options:
+  bundleIdPrefix: com.sharifjano
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: es
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  MasdermKit:
+    path: MasdermKit
+targets:
+  MasdermRF:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+    dependencies:
+      - package: MasdermKit
+        product: DeviceKnowledge
+      - package: MasdermKit
+        product: PlanEngine
+      - package: MasdermKit
+        product: SessionPlayer
+      - package: MasdermKit
+        product: Brand
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Masderm RF
+        CFBundleDevelopmentRegion: es
+        CFBundleLocalizations: [es, en, fr, it, pt, de]
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSSupportsLiveActivities: true
+        NSFaceIDUsageDescription: Protege tus fotos de progreso y tu diario de piel con Face ID.
+        NSCameraUsageDescription: Para hacer fotos de progreso con la guía de encuadre. Las fotos se quedan en tu iPhone.
+        NSPhotoLibraryUsageDescription: Para elegir fotos de progreso. Las fotos se quedan en tu iPhone.
+        NSCalendarsWriteOnlyAccessUsageDescription: Para añadir tus sesiones al calendario de iOS si lo activas.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sharifjano.masdermrf
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  MasdermRFUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [App/UITests]
+    dependencies:
+      - target: MasdermRF
+schemes:
+  MasdermRF:
+    build:
+      targets:
+        MasdermRF: all
+    test:
+      targets:
+        - MasdermRFUITests
+        - package: MasdermKit/DeviceKnowledgeTests
+        - package: MasdermKit/PlanEngineTests
+        - package: MasdermKit/SessionPlayerTests
