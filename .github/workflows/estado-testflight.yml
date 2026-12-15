@@ -4,9 +4,6 @@ name: Estado de TestFlight
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-k6t69j]
-    paths: [ci/asc_add_internal_tester.py]
 
 jobs:
   estado:
@@ -19,5 +16,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python3 -m pip install --quiet --break-system-packages pyjwt cryptography
-          python3 ci/asc_add_internal_tester.py com.sharifjano.masdermrf c
           python3 ci/asc_testflight_status.py com.sharifjano.masdermrf
