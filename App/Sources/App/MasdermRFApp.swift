@@ -6,6 +6,12 @@ import Brand
 struct MasdermRFApp: App {
     private let brand = BrandTheme(config: ContentLoader.brand)
 
+    init() {
+        NotificationService.shared.activate()
+        // Si la app se cerró a la fuerza en mitad de una sesión, no dejar la Live Activity colgada.
+        Task { await SessionLiveActivity.endOrphans() }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -39,5 +45,6 @@ struct MainTabView: View {
             Tab("Aprende", systemImage: "book") { LearnView() }
             Tab("Perfil", systemImage: "person") { ProfileView() }
         }
+        .background { ReminderSync() }
     }
 }

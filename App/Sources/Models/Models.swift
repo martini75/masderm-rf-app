@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import DeviceKnowledge
 import PlanEngine
+import Reminders
 
 // Modelo de datos mínimo del prompt maestro (sección 7).
 // Las 7 funciones y sus reglas NO son entidades: viven en DeviceKnowledge.
@@ -55,7 +56,11 @@ final class UserProfile {
     var lastAestheticProcedure: Date?
     var ownedProductIDs: [String]
     var preferredHour: Int
+    /// Minuto del recordatorio. Con valor por defecto para que SwiftData migre solo.
+    var preferredMinute: Int = 0
     var preferredWeekdays: [Int]
+    /// Recordatorio el día que toca sesión, a la hora habitual.
+    var remindersEnabled: Bool = false
     var onboardingCompleted: Bool
 
     init(name: String = "", goals: [Goal] = [], skinType: SkinType = .normal) {
@@ -76,6 +81,10 @@ final class UserProfile {
     var goals: [Goal] {
         get { goalsRaw.compactMap(Goal.init(rawValue:)) }
         set { goalsRaw = newValue.map(\.rawValue) }
+    }
+
+    var reminderPreferences: ReminderPreferences {
+        ReminderPreferences(enabled: remindersEnabled, hour: preferredHour, minute: preferredMinute)
     }
 
     var contraindications: Set<Contraindication> {

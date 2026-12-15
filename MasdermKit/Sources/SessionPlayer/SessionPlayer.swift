@@ -28,7 +28,8 @@ public enum PlayerPhase: Equatable, Sendable {
 public struct SessionPlayer: Sendable {
     public let recipe: SessionRecipe
     public private(set) var phase: PlayerPhase = .ready
-    private var phaseStart: Double = 0
+    /// Momento (en segundos del reloj de la sesión) en que empezó la fase actual.
+    public private(set) var phaseStart: Double = 0
     private var beepSent = false
 
     public init(recipe: SessionRecipe) {

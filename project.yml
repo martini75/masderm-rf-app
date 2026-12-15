@@ -21,7 +21,11 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources
+      - path: Shared
     dependencies:
+      - target: MasdermRFWidgets
+      - package: MasdermKit
+        product: Reminders
       - package: MasdermKit
         product: DeviceKnowledge
       - package: MasdermKit
@@ -44,11 +48,43 @@ targets:
         NSCameraUsageDescription: Para hacer fotos de progreso con la guía de encuadre. Las fotos se quedan en tu iPhone.
         NSPhotoLibraryUsageDescription: Para elegir fotos de progreso. Las fotos se quedan en tu iPhone.
         NSCalendarsWriteOnlyAccessUsageDescription: Para añadir tus sesiones al calendario de iOS si lo activas.
+    entitlements:
+      path: App/MasdermRF.entitlements
+      properties:
+        # Avisos de la sesión (2 min, pulsar el botón) aunque esté activo un modo de concentración.
+        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sharifjano.masdermrf
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  # Live Activity del temporizador (y, más adelante, widgets de pantalla de inicio).
+  MasdermRFWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets/Sources
+      - path: Shared
+    dependencies:
+      - package: MasdermKit
+        product: SessionPlayer
+      - package: MasdermKit
+        product: DeviceKnowledge
+      - package: MasdermKit
+        product: Brand
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Masderm RF
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sharifjano.masdermrf.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   MasdermRFUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -66,3 +102,4 @@ schemes:
         - package: MasdermKit/DeviceKnowledgeTests
         - package: MasdermKit/PlanEngineTests
         - package: MasdermKit/SessionPlayerTests
+        - package: MasdermKit/RemindersTests

@@ -1,0 +1,118 @@
+import Foundation
+import UserNotifications
+import Reminders
+import SessionPlayer
+
+/// Envoltorio de `UNUserNotificationCenter` para los recordatorios del plan
+/// y los avisos de la sesión en curso (pitido de los 2 min, pulsar el botón, apagado).
+@MainActor
+final class NotificationService: NSObject {
+    static let shared = NotificationService()
+
+    /// Se pide cada vez en lugar de guardarlo: así no se comparte entre actores (Swift 6).
+    private var center: UNUserNotificationCenter { .current() }
+
+    /// Se llama al arrancar para controlar cómo se ven los avisos con la app abierta.
+    func activate() {
+        center.delegate = self
+    }
+
+    // MARK: Permiso
+
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        await center.notificationSettings().authorizationStatus
+    }
+
+    /// Pide permiso si aún no se ha pedido. Devuelve si se pueden enviar avisos.
+    @discardableResult
+    func requestAuthorization() async -> Bool {
+        switch await authorizationStatus() {
+        case .authorized, .provisional, .ephemeral:
+            return true
+        case .notDetermined:
+            return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        default:
+            return false
+        }
+    }
+
+    // MARK: Recordatorios del plan
+
+    /// Sustituye todos los recordatorios pendientes por los nuevos.
+    func replaceReminders(with requests: [ReminderRequest], calendar: Calendar = .current) async {
+        await removePending(withPrefix: ReminderPlanner.idPrefix)
+        guard !requests.isEmpty, await requestAuthorizationIfAlreadyAllowed() else { return }
+        for r in requests {
+            let content = UNMutableNotificationContent()
+            content.title = r.title
+            content.body = r.body
+            content.sound = .default
+            content.threadIdentifier = "session-reminders"
+            var comps = calendar.dateComponents([.year, .month, .day], from: r.day.date(calendar: calendar))
+            comps.hour = r.hour
+            comps.minute = r.minute
+            let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+            try? await center.add(UNNotificationRequest(identifier: r.id, content: content, trigger: trigger))
+        }
+    }
+
+    // MARK: Sesión en curso
+
+    /// Programa los avisos de la fase actual de la sesión. Sustituye los anteriores.
+    /// - Parameters:
+    ///   - origin: fecha real del segundo 0 del reloj de la sesión.
+    func scheduleSessionAlerts(_ alerts: [SessionAlert], origin: Date, speed: Double = 1) async {
+        await cancelSessionAlerts()
+        guard await requestAuthorizationIfAlreadyAllowed() else { return }
+        for alert in alerts {
+            let fire = origin.addingTimeInterval(alert.at / speed)
+            let interval = fire.timeIntervalSinceNow
+            guard interval > 0.5 else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = alert.title
+            content.body = alert.body
+            content.sound = .default
+            content.interruptionLevel = .timeSensitive
+            content.threadIdentifier = "session-live"
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+            try? await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger))
+        }
+    }
+
+    func cancelSessionAlerts() async {
+        await removePending(withPrefix: SessionAlert.idPrefix)
+        let delivered = await center.deliveredNotifications()
+            .map(\.request.identifier)
+            .filter { $0.hasPrefix(SessionAlert.idPrefix) }
+        center.removeDeliveredNotifications(withIdentifiers: delivered)
+    }
+
+    // MARK: Utilidades
+
+    /// No pide permiso: solo comprueba que ya lo hay.
+    private func requestAuthorizationIfAlreadyAllowed() async -> Bool {
+        switch await authorizationStatus() {
+        case .authorized, .provisional, .ephemeral: true
+        default: false
+        }
+    }
+
+    private func removePending(withPrefix prefix: String) async {
+        let ids = await center.pendingNotificationRequests()
+            .map(\.identifier)
+            .filter { $0.hasPrefix(prefix) }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+    }
+}
+
+extension NotificationService: UNUserNotificationCenterDelegate {
+    /// Con la app abierta: los avisos de la sesión solo suenan (la pantalla ya lo muestra);
+    /// los recordatorios se ven como siempre.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        if notification.request.identifier.hasPrefix(SessionAlert.idPrefix) {
+            return [.sound]
+        }
+        return [.banner, .list, .sound]
+    }
+}

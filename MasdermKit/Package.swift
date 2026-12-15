@@ -10,6 +10,7 @@ let package = Package(
         .library(name: "PlanEngine", targets: ["PlanEngine"]),
         .library(name: "SessionPlayer", targets: ["SessionPlayer"]),
         .library(name: "Brand", targets: ["Brand"]),
+        .library(name: "Reminders", targets: ["Reminders"]),
     ],
     targets: [
         // Conocimiento del manual como datos estáticos (sin UI).
@@ -20,10 +21,13 @@ let package = Package(
         .target(name: "SessionPlayer", dependencies: ["DeviceKnowledge", "PlanEngine"]),
         // Tokens de marca (BrandConfig). La parte SwiftUI solo compila en plataformas Apple.
         .target(name: "Brand"),
+        // Qué recordatorios programar a partir del plan. Solo lee el plan, nunca lo cambia.
+        .target(name: "Reminders", dependencies: ["PlanEngine", "DeviceKnowledge"]),
 
         .testTarget(name: "DeviceKnowledgeTests", dependencies: ["DeviceKnowledge"]),
         .testTarget(name: "PlanEngineTests", dependencies: ["PlanEngine", "DeviceKnowledge"]),
         .testTarget(name: "SessionPlayerTests", dependencies: ["SessionPlayer", "PlanEngine", "DeviceKnowledge"]),
+        .testTarget(name: "RemindersTests", dependencies: ["Reminders", "PlanEngine", "DeviceKnowledge"]),
     ],
     swiftLanguageModes: [.v6]
 )
