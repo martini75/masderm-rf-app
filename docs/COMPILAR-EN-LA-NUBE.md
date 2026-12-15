@@ -44,5 +44,5 @@ Pasos, todos desde el navegador:
      `[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKey_XXXX.p8"))`
 5. Actions > **Subir a TestFlight** > Run workflow. La firma la gestiona Apple en la nube con esa clave.
 
-Antes de la primera subida hace falta el icono de 1024×1024 en `App/Resources/Assets.xcassets/AppIcon.appiconset`:
-App Store Connect rechaza las apps sin icono.
+El icono actual (`App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`) es provisional:
+cámbialo por uno definitivo de 1024×1024, sin transparencia.
