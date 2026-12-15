@@ -1,0 +1,22 @@
+# Muestra el estado de TestFlight (builds, grupos y testers) sin compilar nada.
+# No imprime correos: el repositorio es público.
+name: Estado de TestFlight
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-k6t69j]
+    paths: [ci/asc_testflight_status.py, .github/workflows/estado-testflight.yml]
+
+jobs:
+  estado:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
+          python3 ci/asc_testflight_status.py com.sharifjano.masdermrf
