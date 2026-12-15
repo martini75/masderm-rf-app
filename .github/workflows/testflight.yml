@@ -9,10 +9,15 @@ name: Subir a TestFlight
 
 on:
   workflow_dispatch:
+    inputs:
+      solo_estado:
+        description: "Solo mirar el estado de las builds en TestFlight (no compila ni sube)"
+        type: boolean
+        default: false
 
 jobs:
   testflight:
-    runs-on: macos-15
+    runs-on: ${{ inputs.solo_estado && 'ubuntu-latest' || 'macos-15' }}
     timeout-minutes: 60
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -34,21 +39,25 @@ jobs:
           python3 ci/check_asc_secrets.py com.sharifjano.masdermrf
 
       - uses: maxim-lobanov/setup-xcode@v1
+        if: ${{ !inputs.solo_estado }}
         with:
           xcode-version: latest-stable
 
       - name: Generar el proyecto
+        if: ${{ !inputs.solo_estado }}
         run: |
           brew install xcodegen
           xcodegen generate
 
       - name: Preparar la clave de App Store Connect
+        if: ${{ !inputs.solo_estado }}
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
           echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
           echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
 
       - name: Archivar
+        if: ${{ !inputs.solo_estado }}
         run: |
           xcodebuild archive \
             -project MasdermRF.xcodeproj \
@@ -65,6 +74,7 @@ jobs:
             CURRENT_PROJECT_VERSION="${{ github.run_number }}"
 
       - name: Exportar y subir a TestFlight
+        if: ${{ !inputs.solo_estado }}
         run: |
           sed "s/__TEAM_ID__/$APPLE_TEAM_ID/" ci/ExportOptions-TestFlight.plist > "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \

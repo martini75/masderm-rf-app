@@ -33,6 +33,19 @@ try:
     data = json.load(urllib.request.urlopen(req))
     check("La clave funciona con App Store Connect", True, "")
     check("La app existe en App Store Connect", len(data.get("data", [])) > 0, f"crea la app con el bundle ID {BUNDLE_ID}")
+    if data.get("data"):
+        app_id = data["data"][0]["id"]
+        req = urllib.request.Request(
+            f"https://api.appstoreconnect.apple.com/v1/builds?filter[app]={app_id}&sort=-uploadedDate&limit=5&include=buildBetaDetail",
+            headers={"Authorization": f"Bearer {token}"})
+        builds = json.load(urllib.request.urlopen(req))
+        beta = {i["id"]: i["attributes"] for i in builds.get("included", []) if i["type"] == "buildBetaDetails"}
+        print("\nÚltimas builds en App Store Connect:")
+        for b in builds.get("data", []):
+            a = b["attributes"]
+            d = beta.get((b.get("relationships", {}).get("buildBetaDetail", {}).get("data") or {}).get("id"), {})
+            print(f"  build {a.get('version')}: procesado={a.get('processingState')} subida={a.get('uploadedDate')} "
+                  f"caduca={a.get('expirationDate')} pruebas_internas={d.get('internalBuildState')}")
 except urllib.error.HTTPError as e:
     check("La clave funciona con App Store Connect", False,
           f"Apple responde {e.code}. Key ID e Issuer ID no corresponden a esta clave, la clave está revocada o es individual en vez de equipo")
