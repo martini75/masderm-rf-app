@@ -103,14 +103,21 @@ struct PlanEngineTests {
         for (a, b) in zip(full, full.dropFirst()) { #expect(a.days(to: b) >= 2) }
     }
 
-    @Test func oficialEsBorradorConTresSesionesPorSemanaYCoolElResto() {
+    @Test func oficialSigueLaTablaDelManual() {
         let plan = PlanEngine.generate(PlanRequest(template: .official, start: lunes))
-        #expect(plan.isDraft)
+        #expect(!plan.isDraft)
+        #expect(plan.sessions.allSatisfy { !$0.isDraft })
         #expect(plan.sessions.count == 28)
         #expect(plan.fullSessionCount == 12)
-        #expect(plan.session(on: lunes)?.recipe.id == "A")
-        #expect(plan.session(on: lunes.adding(days: 2))?.recipe.id == "B")
-        #expect(plan.session(on: lunes.adding(days: 1))?.recipe.id == "COOL")
+        // Semanas 1 y 3: A el lunes, miércoles y viernes. Semanas 2 y 4: B esos días.
+        for week in 0..<4 {
+            let expected = week.isMultiple(of: 2) ? "A" : "B"
+            for offset in 0..<7 {
+                let day = lunes.adding(days: week * 7 + offset)
+                let id = [0, 2, 4].contains(offset) ? expected : "COOL"
+                #expect(plan.session(on: day)?.recipe.id == id, "semana \(week + 1), día \(offset + 1)")
+            }
+        }
     }
 
     @Test func iniciacionSiempreEnNivel1() {
@@ -195,7 +202,12 @@ struct SkipTests {
         let lunes = LocalDay(year: 2026, month: 12, day: 14)
         let plan = PlanEngine.generate(PlanRequest(template: .official, start: lunes))
         let after = PlanEngine.skip(lunes, in: plan)
+        // Semana 1 lleva A, A, A; al saltar el lunes, la tercera A pasa al lunes de la semana 2
+        // y las B se desplazan un hueco.
         #expect(after.session(on: lunes.adding(days: 2))?.recipe.id == "A")
-        #expect(after.session(on: lunes.adding(days: 4))?.recipe.id == "B")
+        #expect(after.session(on: lunes.adding(days: 4))?.recipe.id == "A")
+        #expect(after.session(on: lunes.adding(days: 7))?.recipe.id == "A")
+        #expect(after.session(on: lunes.adding(days: 9))?.recipe.id == "B")
+        #expect(RuleValidator.validate(schedule: after.sessions.filter { $0.status == .planned }).isEmpty)
     }
 }

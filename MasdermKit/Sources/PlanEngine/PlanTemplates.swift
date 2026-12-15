@@ -7,10 +7,10 @@ public enum PlanTemplateID: String, Codable, Sendable, CaseIterable, Identifiabl
 
 /// Calendario de 4 semanas del manual (lunes a domingo) como datos configurables.
 ///
-/// PENDIENTE: el manual trae la asignación exacta por día, pero aún no la tenemos.
-/// Mientras tanto se usa un borrador: A y B alternas en noches alternas (lunes, miércoles
-/// y viernes) y COOL el resto de días. Cuando llegue el dato, cambia solo `pattern`
-/// y pon `isDraft` a false.
+/// Fuente: tabla "IMPORTANTE (4 min por función / día)" del manual de instrucciones
+/// (página 8 impresa). Semanas 1 y 3: Sesión A lunes, miércoles y viernes. Semanas 2 y 4:
+/// Sesión B esos mismos días. Martes, jueves, sábado y domingo: solo COOL.
+/// El manual lo presenta como "un ejemplo práctico".
 public struct OfficialCalendar: Codable, Sendable, Hashable {
     public enum Entry: String, Codable, Sendable { case a = "A", b = "B", cool = "COOL", rest = "-" }
 
@@ -24,12 +24,12 @@ public struct OfficialCalendar: Codable, Sendable, Hashable {
         self.isDraft = isDraft
     }
 
-    public static let draft = OfficialCalendar(pattern: [
-        .a, .cool, .b, .cool, .a, .cool, .cool,
-        .b, .cool, .a, .cool, .b, .cool, .cool,
-        .a, .cool, .b, .cool, .a, .cool, .cool,
-        .b, .cool, .a, .cool, .b, .cool, .cool,
-    ], isDraft: true)
+    public static let manual = OfficialCalendar(pattern: [
+        .a, .cool, .a, .cool, .a, .cool, .cool,
+        .b, .cool, .b, .cool, .b, .cool, .cool,
+        .a, .cool, .a, .cool, .a, .cool, .cool,
+        .b, .cool, .b, .cool, .b, .cool, .cool,
+    ], isDraft: false)
 
     func recipe(for entry: Entry, level: Int) -> SessionRecipe? {
         switch entry {
@@ -57,7 +57,7 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
 
     public static let all: [PlanTemplate] = [
         PlanTemplate(id: .official, name: "Oficial Masderm",
-                     summary: "El calendario de 4 semanas del manual: Sesión A y Sesión B en noches alternas y COOL el resto de días.",
+                     summary: "El calendario de 4 semanas del manual: Sesión A lunes, miércoles y viernes en las semanas 1 y 3, Sesión B en las semanas 2 y 4, y COOL el resto de días.",
                      rotation: [.officialA, .officialB], defaultWeekdays: [1, 3, 5],
                      coolOnOtherDays: true, defaultWeeks: 4, fixedLevel: nil),
         PlanTemplate(id: .initiation, name: "Iniciación",
