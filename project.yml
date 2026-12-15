@@ -34,6 +34,9 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Masderm RF
+        # XcodeGen pone "1" y "1.0" fijos si no se indica: TestFlight rechaza repetir el número de build.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleDevelopmentRegion: es
         CFBundleLocalizations: [es, en, fr, it, pt, de]
         UILaunchScreen: {}
