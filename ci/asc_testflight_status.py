@@ -50,3 +50,13 @@ for g in groups:
         tb = get(f"/v1/betaTesters/{t['id']}/builds?limit=20")["data"]
         print(f"    - {who(ta)} invitación={ta.get('inviteType')} estado={ta.get('state')} "
               f"builds_disponibles={', '.join(x['attributes']['version'] for x in tb) or 'ninguna'}")
+
+print("\nUsuarios del equipo en App Store Connect:")
+for u in get("/v1/users?limit=50")["data"]:
+    ua = u["attributes"]
+    print(f"  - {who(ua)} roles={','.join(ua.get('roles') or [])} todas_las_apps={ua.get('allAppsVisible')}")
+inv = get("/v1/userInvitations?limit=50")["data"]
+print(f"Invitaciones pendientes: {len(inv)}")
+for i in inv:
+    ia = i["attributes"]
+    print(f"  - {who(ia)} roles={','.join(ia.get('roles') or [])} caduca={ia.get('expirationDate')}")
