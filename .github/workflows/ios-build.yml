@@ -42,6 +42,7 @@ jobs:
           brew install xcodegen
           xcodegen generate
           xcodebuild -version
+          mkdir -p build
 
       - name: Compilar para el simulador (incluye los tests de interfaz)
         run: |
