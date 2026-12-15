@@ -158,7 +158,10 @@ struct FunctionDetailView: View {
     }
 }
 
-/// Vídeo oficial en streaming desde masderm.com, con póster mientras carga y enlace de respaldo.
+/// Vídeo oficial en streaming desde masderm.com, con póster mientras carga.
+/// Usa el reproductor nativo de iOS: al darle a reproducir se abre a pantalla completa
+/// (con su botón para ampliar o reducir y giro a horizontal) y suena aunque el iPhone
+/// esté en silencio, como en cualquier app de vídeo.
 struct BrandVideoPlayer: View {
     @Environment(\.brand) private var brand
     let video: BrandConfig.Video
@@ -168,18 +171,68 @@ struct BrandVideoPlayer: View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack {
                 if let player {
-                    VideoPlayer(player: player)
+                    NativeVideoPlayer(player: player)
+                        .task {
+                            // Esperar a que el reproductor esté en pantalla para que
+                            // pueda pasar a pantalla completa al empezar.
+                            try? await Task.sleep(for: .milliseconds(250))
+                            player.play()
+                        }
+                        .onDisappear { player.pause() }
                 } else {
-                    AsyncImage(url: video.poster) { img in img.resizable().scaledToFill() } placeholder: { brand.surfaceMuted }
-                    Button { player = AVPlayer(url: video.url); player?.play() } label: {
-                        Image(systemName: "play.circle.fill").font(.system(size: 56)).foregroundStyle(.white)
+                    Button(action: start) {
+                        ZStack {
+                            AsyncImage(url: video.poster) { img in img.resizable().scaledToFill() } placeholder: { brand.surfaceMuted }
+                            Image(systemName: "play.circle.fill")
+                                .font(.system(size: 56))
+                                .foregroundStyle(.white)
+                                .shadow(radius: 6)
+                        }
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Reproducir \(video.title)")
                 }
             }
             .aspectRatio(16 / 9, contentMode: .fit)
+            .background(Color.black)
             .clipped()
             Text(video.title).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
         }
+    }
+
+    private func start() {
+        VideoAudio.activate()
+        player = AVPlayer(url: video.url)
+    }
+}
+
+/// Sesión de audio para vídeo: con la categoría por defecto, iOS silencia el sonido
+/// si el interruptor de silencio del iPhone está activado.
+enum VideoAudio {
+    @MainActor static func activate() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback)
+        try? session.setActive(true)
+    }
+}
+
+/// AVPlayerViewController de AVKit: trae el botón de pantalla completa, AirPlay y
+/// Picture in Picture, que el VideoPlayer de SwiftUI no tiene.
+struct NativeVideoPlayer: UIViewControllerRepresentable {
+    let player: AVPlayer
+
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let controller = AVPlayerViewController()
+        controller.player = player
+        controller.showsPlaybackControls = true
+        controller.videoGravity = .resizeAspect
+        controller.entersFullScreenWhenPlaybackBegins = true
+        controller.exitsFullScreenWhenPlaybackEnds = true
+        controller.allowsPictureInPicturePlayback = true
+        return controller
+    }
+
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        if controller.player !== player { controller.player = player }
     }
 }

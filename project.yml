@@ -39,6 +39,7 @@ targets:
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Light
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
         NSFaceIDUsageDescription: Protege tus fotos de progreso y tu diario de piel con Face ID.

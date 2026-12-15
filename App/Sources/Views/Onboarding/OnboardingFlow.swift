@@ -33,6 +33,8 @@ struct OnboardingFlow: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) { content }
                     .padding(20)
+                    .foregroundStyle(brand.ink)
+                    .tint(brand.coral)
             }
             VStack(spacing: 10) {
                 Button(step == .plan ? "Empezar" : "Continuar", action: next)
@@ -47,6 +49,7 @@ struct OnboardingFlow: View {
             .padding(20)
         }
         .background(brand.surface)
+        .environment(\.colorScheme, .light)
     }
 
     @ViewBuilder private var content: some View {
@@ -60,8 +63,10 @@ struct OnboardingFlow: View {
                 .frame(maxWidth: .infinity)
             Text("Tu RF Face Device Plus no registra nada. Esta app planifica tus sesiones, te guía en tiempo real y te enseña a usarlo bien.")
                 .font(brand.font(.body))
-            TextField("¿Cómo te llamas?", text: $name)
+            TextField("¿Cómo te llamas?", text: $name,
+                      prompt: Text("¿Cómo te llamas?").foregroundStyle(brand.inkSecondary))
                 .textContentType(.givenName)
+                .foregroundStyle(brand.ink)
                 .padding(12)
                 .background(brand.surfaceMuted)
             LegalNotice()

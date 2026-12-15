@@ -1,9 +1,11 @@
 import SwiftUI
 import SwiftData
 import Brand
+import UIKit
 
 @main
 struct MasdermRFApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private let brand = BrandTheme(config: ContentLoader.brand)
 
     var body: some Scene {
@@ -11,6 +13,9 @@ struct MasdermRFApp: App {
             RootView()
                 .environment(\.brand, brand)
                 .tint(brand.coral)
+                // La paleta de Masderm es clara (fondo blanco, texto negro). Sin esto, con el
+                // iPhone en modo oscuro los textos del sistema salen en blanco sobre blanco.
+                .preferredColorScheme(.light)
         }
         .modelContainer(for: AppSchema.models,
                         inMemory: ProcessInfo.processInfo.arguments.contains("-uitest-reset"))
@@ -39,5 +44,24 @@ struct MainTabView: View {
             Tab("Aprende", systemImage: "book") { LearnView() }
             Tab("Perfil", systemImage: "person") { ProfileView() }
         }
+    }
+}
+
+/// La app va en vertical, salvo cuando un vídeo está a pantalla completa: entonces se
+/// puede girar el iPhone para verlo en horizontal.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        isShowingFullScreenVideo(in: window) ? .allButUpsideDown : .portrait
+    }
+
+    private func isShowingFullScreenVideo(in window: UIWindow?) -> Bool {
+        var vc = window?.rootViewController?.presentedViewController
+        while let current = vc {
+            // AVKit presenta su propio controlador (AVFullScreenViewController) al ampliar el vídeo.
+            if String(describing: type(of: current)).contains("FullScreen") { return true }
+            vc = current.presentedViewController
+        }
+        return false
     }
 }
