@@ -25,7 +25,9 @@ def call(path, body=None):
 _, apps = call(f"/v1/apps?filter[bundleId]={BUNDLE_ID}")
 app_id = apps["data"][0]["id"]
 _, users = call("/v1/users?limit=50")
-match = [u for u in users["data"] if (u["attributes"].get("firstName") or "").lower().startswith(FIRST_NAME)]
+# Coincidencia por inicial del nombre y rol Marketing (sin escribir el correo en el repositorio).
+match = [u for u in users["data"] if (u["attributes"].get("firstName") or "").lower().startswith(FIRST_NAME)
+         and "MARKETING" in (u["attributes"].get("roles") or [])]
 if len(match) != 1:
     sys.exit(f"Usuarios que coinciden con el nombre: {len(match)} (debe ser 1)")
 u = match[0]["attributes"]
