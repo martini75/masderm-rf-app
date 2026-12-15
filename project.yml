@@ -40,6 +40,7 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSSupportsLiveActivities: true
+        ITSAppUsesNonExemptEncryption: false
         NSFaceIDUsageDescription: Protege tus fotos de progreso y tu diario de piel con Face ID.
         NSCameraUsageDescription: Para hacer fotos de progreso con la guía de encuadre. Las fotos se quedan en tu iPhone.
         NSPhotoLibraryUsageDescription: Para elegir fotos de progreso. Las fotos se quedan en tu iPhone.

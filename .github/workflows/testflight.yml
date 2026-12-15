@@ -1,0 +1,76 @@
+# Sube la app a TestFlight. Se lanza a mano (pestaña Actions > Subir a TestFlight > Run workflow).
+# Necesita la cuenta de Apple Developer (de pago) y estos secretos del repositorio:
+#   APPLE_TEAM_ID          Team ID de 10 caracteres
+#   ASC_KEY_ID             Key ID de la clave de API de App Store Connect (rol Admin)
+#   ASC_ISSUER_ID          Issuer ID de esa clave
+#   ASC_KEY_P8_BASE64      El archivo AuthKey_XXXX.p8 en base64
+# La firma la gestiona Apple en la nube con esa clave: no hace falta exportar certificados desde un Mac.
+name: Subir a TestFlight
+
+on:
+  workflow_dispatch:
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+    steps:
+      - name: Comprobar que están los secretos
+        run: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto $v (ver docs/COMPILAR-EN-LA-NUBE.md)"; exit 1; fi
+          done
+
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Generar el proyecto
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Preparar la clave de App Store Connect
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+
+      - name: Archivar
+        run: |
+          xcodebuild archive \
+            -project MasdermRF.xcodeproj \
+            -scheme MasdermRF \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/MasdermRF.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+
+      - name: Exportar y subir a TestFlight
+        run: |
+          sed "s/__TEAM_ID__/$APPLE_TEAM_ID/" ci/ExportOptions-TestFlight.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/MasdermRF.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Borrar la clave
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
