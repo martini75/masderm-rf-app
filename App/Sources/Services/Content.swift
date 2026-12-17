@@ -1,5 +1,6 @@
 import Foundation
 import Brand
+import DeviceKnowledge
 
 /// Contenido versionado (JSON) que Masderm puede actualizar sin tocar código.
 struct TutorialContent: Codable {
@@ -19,6 +20,14 @@ struct TutorialContent: Codable {
     let source: String
     let sections: [Section]
     let faq: [FAQ]
+    /// Guía de movimientos por función (clave: nombre del aparato, p. ej. "RF").
+    let movements: [String: [String]]?
+    /// true mientras sean las indicaciones genéricas del manual y no la guía definitiva.
+    let movementsProvisional: Bool?
+
+    func movementSteps(for function: DeviceFunction) -> [String] {
+        movements?[function.rawValue] ?? []
+    }
 }
 
 enum ContentLoader {

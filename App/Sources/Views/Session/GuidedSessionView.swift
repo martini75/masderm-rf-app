@@ -27,6 +27,7 @@ struct GuidedSessionView: View {
     @State private var feedback = SessionFeedback(level: 1, comfort: 4)
     @State private var note = ""
     @State private var showHelp: DeviceFunction?
+    @State private var tutorial = ContentLoader.tutorial
 
     init(recipe: SessionRecipe, demo: Bool = false) {
         self.recipe = recipe
@@ -118,7 +119,7 @@ struct GuidedSessionView: View {
                     }
                     .frame(width: 230, height: 230)
 
-                    FaceZoneView(function: block.function).frame(height: 150)
+                    FaceZoneView(function: block.function).frame(height: 110)
 
                     Text(productLine(block.function)).font(brand.font(.callout))
                     actionArea
@@ -145,8 +146,9 @@ struct GuidedSessionView: View {
                     .buttonStyle(.brandPrimary)
             }
         default:
-            Text("Desliza despacio, hacia arriba y en círculos. Evita la nuez.")
-                .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+            if let f = player.currentBlock?.function {
+                MovementGuideCard(function: f, steps: tutorial?.movementSteps(for: f) ?? [])
+            }
         }
     }
 
@@ -242,5 +244,35 @@ struct GuidedSessionView: View {
     private func timeString(_ s: Double) -> String {
         let total = Int(s.rounded(.up))
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+/// Guía de movimientos de la función en curso, a la vista mientras se hace.
+struct MovementGuideCard: View {
+    @Environment(\.brand) private var brand
+    let function: DeviceFunction
+    let steps: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Movimientos · \(function.displayName)")
+                .font(brand.font(.footnote, weight: .semibold))
+                .foregroundStyle(brand.coral)
+            if steps.isEmpty {
+                Text("Desliza despacio, hacia arriba y en círculos. Evita la nuez.")
+                    .font(brand.font(.callout))
+            } else {
+                ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("\(i + 1)").font(brand.font(.footnote, weight: .semibold)).foregroundStyle(brand.inkSecondary)
+                        Text(step).font(brand.font(.callout)).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(brand.surfaceMuted)
+        .accessibilityElement(children: .combine)
     }
 }

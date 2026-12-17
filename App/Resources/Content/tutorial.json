@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "source": "Manual oficial RF Face Device Plus (JC-F2610) y centro de ayuda de Masderm",
   "sections": [
     { "id": "intro", "title": "Mira cómo se usa", "icon": "play.rectangle", "videoID": "118a7f363f104eeeb7ff734111d3ade9",
@@ -65,5 +65,43 @@
     { "q": "¿Puedo usarlo si me he hecho bótox, hilos tensores, etc.?", "a": "Espera al menos 1 mes antes de usar cualquier función y consulta con el especialista que te hizo la intervención." },
     { "q": "¿Con qué productos debo usarlo?", "a": "RF Cleanmas con CLEAN, RF Eyemas con EYE y RF Facial Cream con IMPORT, RF, EMS y JAW. Con COOL, opcionalmente RF Eyemas o Sérum Trifásico." },
     { "q": "¿Tengo que parar en algún momento?", "a": "Puedes hacer una pausa opcional cada 3 meses, coincidiendo con vacaciones (Navidad, Semana Santa y agosto). Las cremas se pueden seguir usando todo el año." }
-  ]
+  ],
+  "movementsProvisional": true,
+  "movements": {
+    "CLEAN": [
+      "Si llevas maquillaje, pon un disco de algodón en la pieza del cabezal.",
+      "Recorre frente, mejillas, mentón y cuello con movimientos ascendentes y circulares.",
+      "Desliza despacio, sin detenerte en un punto. Evita la nuez."
+    ],
+    "IMPORT": [
+      "Aplica el producto en la zona antes de empezar.",
+      "Desliza por rostro y cuello de abajo hacia arriba, con círculos pequeños.",
+      "Insiste un poco más donde más producto quieras que penetre, sin pararte."
+    ],
+    "RF": [
+      "Rostro y cuello: movimientos lentos, ascendentes y circulares.",
+      "Sube desde el cuello hacia la mandíbula, luego mejillas y frente.",
+      "Mantén el cabezal en contacto con la piel. Evita la nuez y los ganglios."
+    ],
+    "EYE": [
+      "Solo contorno de ojos, sobre el hueso de la órbita.",
+      "Desliza despacio del lagrimal hacia la sien, por debajo del ojo.",
+      "Nunca sobre el párpado superior ni el globo ocular."
+    ],
+    "EMS": [
+      "Rostro y cuello, con producto suficiente para que el cabezal deslice.",
+      "Movimientos ascendentes: del mentón a la oreja y de la mejilla a la sien.",
+      "Si el estímulo molesta, baja de nivel."
+    ],
+    "JAW": [
+      "Cuello y mandíbula.",
+      "Desliza a lo largo de la línea de la mandíbula, del mentón hacia la oreja.",
+      "En la papada y el cuello, siempre hacia arriba. Evita la nuez."
+    ],
+    "COOL": [
+      "Rostro y contorno, para calmar y descongestionar.",
+      "Pasa el cabezal despacio por toda la cara, sin vibración.",
+      "Puedes usar RF Eyemas o Sérum Trifásico si quieres."
+    ]
+  }
 }
