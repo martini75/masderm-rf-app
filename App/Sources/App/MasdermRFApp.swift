@@ -6,9 +6,11 @@ import UIKit
 @main
 struct MasdermRFApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    private let brand = BrandTheme(config: ContentLoader.brand)
+    @Environment(\.scenePhase) private var scenePhase
+    private let updates = UpdateCenter.shared
 
     var body: some Scene {
+        let brand = BrandTheme(config: updates.brand)
         WindowGroup {
             RootView()
                 .environment(\.brand, brand)
@@ -16,6 +18,12 @@ struct MasdermRFApp: App {
                 // La paleta de Masderm es clara (fondo blanco, texto negro). Sin esto, con el
                 // iPhone en modo oscuro los textos del sistema salen en blanco sobre blanco.
                 .preferredColorScheme(.light)
+                // Actualizaciones automáticas: al abrir y cada vez que se vuelve a la app
+                // (con freno de 5 minutos dentro de UpdateCenter).
+                .task { await updates.checkIfDue() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await updates.checkIfDue() } }
         }
         .modelContainer(for: AppSchema.models,
                         inMemory: ProcessInfo.processInfo.arguments.contains("-uitest-reset"))
@@ -36,6 +44,8 @@ struct RootView: View {
 }
 
 struct MainTabView: View {
+    private let updates = UpdateCenter.shared
+
     var body: some View {
         TabView {
             Tab("Hoy", systemImage: "sun.max") { TodayView() }
@@ -43,6 +53,10 @@ struct MainTabView: View {
             Tab("Progreso", systemImage: "chart.line.uptrend.xyaxis") { ProgressScreen() }
             Tab("Aprende", systemImage: "book") { LearnView() }
             Tab("Perfil", systemImage: "person") { ProfileView() }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            UpdateBanner(updates: updates)
+                .animation(.easeInOut, value: updates.showsReleaseBanner)
         }
     }
 }

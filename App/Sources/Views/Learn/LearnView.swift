@@ -8,7 +8,7 @@ import PlanEngine
 struct LearnView: View {
     @Environment(\.brand) private var brand
     @State private var query = ""
-    private let content = ContentLoader.tutorial
+    private var content: TutorialContent? { ContentLoader.tutorial }
 
     var body: some View {
         NavigationStack {
