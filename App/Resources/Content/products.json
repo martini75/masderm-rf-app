@@ -1,6 +1,6 @@
 [
-  { "id": "rf-cleanmas", "name": "RF Cleanmas", "subtitle": "Limpiador para la función CLEAN", "url": "https://masderm.com/products/make-up-remover-cleanmas", "mlPerSession": null, "sizeML": null },
-  { "id": "rf-facial-cream", "name": "RF Facial Cream", "subtitle": "Para IMPORT, RF, EMS y JAW", "url": "https://masderm.com/products/crema-radiofrecuencia-facial", "mlPerSession": null, "sizeML": null },
-  { "id": "rf-eyemas", "name": "RF Eyemas", "subtitle": "Contorno de ojos para la función EYE", "url": "https://masderm.com/products/trimas-eye-contour", "mlPerSession": null, "sizeML": null },
-  { "id": "serum-trifasico", "name": "Sérum Trifásico", "subtitle": "Opcional con COOL", "url": "https://masderm.com/products/triphasic-facial-serum", "mlPerSession": null, "sizeML": null }
+  { "id": "rf-cleanmas", "name": "RF Cleanmas", "subtitle": "Limpiador para la función CLEAN", "url": "https://masderm.com/products/make-up-remover-cleanmas", "imageURL": "https://masderm.com/cdn/shop/products/rf-cleanmas-1000ml-357968.jpg?v=1740718222", "mlPerSession": null, "sizeML": null },
+  { "id": "rf-facial-cream", "name": "RF Facial Cream", "subtitle": "Para IMPORT, RF, EMS y JAW", "url": "https://masderm.com/products/crema-radiofrecuencia-facial", "imageURL": "https://cdn.shopify.com/s/files/1/0076/1230/1394/files/rf-facial-cream-4650422.jpg?v=1774685296", "mlPerSession": null, "sizeML": null },
+  { "id": "rf-eyemas", "name": "RF Eyemas", "subtitle": "Contorno de ojos para la función EYE", "url": "https://masderm.com/products/trimas-eye-contour", "imageURL": "https://cdn.shopify.com/s/files/1/0076/1230/1394/files/rf-eyemas-30ml-564638.jpg?v=1741795346", "mlPerSession": null, "sizeML": null },
+  { "id": "serum-trifasico", "name": "Sérum Trifásico", "subtitle": "Opcional con COOL", "url": "https://masderm.com/products/triphasic-facial-serum", "imageURL": "https://masderm.com/cdn/shop/files/SERUM_2025_1.jpg?v=1774263359", "mlPerSession": null, "sizeML": null }
 ]
