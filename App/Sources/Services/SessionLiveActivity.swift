@@ -8,27 +8,36 @@ import SessionPlayer
 /// en la pantalla bloqueada aunque la app esté en segundo plano.
 @MainActor
 final class SessionLiveActivity {
-    private var activity: Activity<SessionActivityAttributes>?
+    /// Se guarda solo el id: `Activity` no es Sendable, así que en cada llamada se busca
+    /// una copia local que sí se puede pasar a las funciones asíncronas de ActivityKit (Swift 6).
+    private var activityID: String?
+
+    /// `nonisolated` y con un `String` de argumento: el resultado sale "desconectado"
+    /// y se puede enviar a ActivityKit sin el error "sending risks causing data races".
+    private nonisolated static func find(_ id: String?) -> Activity<SessionActivityAttributes>? {
+        guard let id else { return nil }
+        return Activity<SessionActivityAttributes>.activities.first { $0.id == id }
+    }
 
     /// Refleja el estado actual del temporizador. La primera llamada crea la Live Activity.
     func sync(_ state: LiveSessionState, sessionName: String) async {
         let content = ActivityContent(state: state, staleDate: staleDate(for: state),
                                       relevanceScore: state.stage == .awaitingButton ? 100 : 50)
-        if let activity {
+        if let activity = Self.find(activityID) {
             await activity.update(content)
             return
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled, state.stage != .finished else { return }
-        activity = try? Activity.request(attributes: SessionActivityAttributes(sessionName: sessionName),
-                                         content: content, pushType: nil)
+        activityID = (try? Activity.request(attributes: SessionActivityAttributes(sessionName: sessionName),
+                                            content: content, pushType: nil))?.id
     }
 
     /// Cierra la Live Activity. Al terminar la sesión se deja unos minutos en la pantalla bloqueada.
     func end(final state: LiveSessionState?, immediately: Bool) async {
-        guard let activity else { return }
+        guard let activity = Self.find(activityID) else { return }
         let content = state.map { ActivityContent(state: $0, staleDate: nil) }
         await activity.end(content, dismissalPolicy: immediately ? .immediate : .after(.now.addingTimeInterval(10 * 60)))
-        self.activity = nil
+        activityID = nil
     }
 
     /// Cierra Live Activities que se quedaron abiertas (p. ej. si se cerró la app a la fuerza).
