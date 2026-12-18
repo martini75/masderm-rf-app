@@ -80,6 +80,11 @@ jobs:
           echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
           echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
 
+      # Cada Mac nuevo deja un certificado de desarrollo; al llegar al máximo de Apple el archivo falla.
+      - name: Limpiar certificados de desarrollo antiguos
+        if: ${{ !inputs.solo_estado }}
+        run: python3 ci/asc_limpiar_certificados.py
+
       - name: Archivar
         if: ${{ !inputs.solo_estado }}
         run: |
