@@ -10,10 +10,8 @@ public enum PlayerEvent: Equatable, Sendable {
     case functionFinished(DeviceFunction, next: DeviceFunction)
     /// Han pasado 60 s sin pulsar: el aparato se ha apagado solo.
     case deviceAutoOff
-    /// La usuaria ha pausado la función en marcha (le han interrumpido).
-    case paused(DeviceFunction)
-    /// Sigue la función pausada: solo cuenta lo que faltaba.
-    case resumed(DeviceFunction, index: Int)
+    /// La usuaria ha pausado entre dos funciones (le han interrumpido). `next` es la que toca al seguir.
+    case paused(next: DeviceFunction)
     case sessionFinished
 }
 
@@ -22,8 +20,8 @@ public enum PlayerPhase: Equatable, Sendable {
     case running(index: Int)
     case awaitingButton(nextIndex: Int)
     case deviceOff(resumeIndex: Int)
-    /// Función pausada con `elapsed` segundos ya hechos.
-    case paused(index: Int, elapsed: Double)
+    /// Pausa entre funciones: al seguir empieza la función `nextIndex`.
+    case paused(nextIndex: Int)
     case finished
 }
 
@@ -46,7 +44,7 @@ public struct SessionPlayer: Sendable {
     public var currentBlock: SessionBlock? {
         switch phase {
         case .running(let i): recipe.blocks[i]
-        case .awaitingButton(let i), .deviceOff(let i), .paused(let i, _): recipe.blocks[i]
+        case .awaitingButton(let i), .deviceOff(let i), .paused(let i): recipe.blocks[i]
         default: nil
         }
     }
@@ -70,23 +68,24 @@ public struct SessionPlayer: Sendable {
 
     public mutating func stop() { phase = .finished }
 
-    /// Pausa la función en marcha. El aparato no se puede pausar: la usuaria lo apaga.
+    /// Pausa entre dos funciones. El aparato no tiene pausa: con una función en marcha no se
+    /// puede parar, así que solo se pausa cuando ha terminado una y aún no se ha pulsado el botón
+    /// (o cuando el aparato ya se ha apagado solo). La usuaria lo apaga y no corre ningún reloj.
     public mutating func pause(at now: Double) -> [PlayerEvent] {
-        guard case .running(let i) = phase else { return [] }
-        let elapsed = min(max(0, now - phaseStart), Double(DeviceSpec.functionDurationSeconds))
-        phase = .paused(index: i, elapsed: elapsed)
-        return [.paused(recipe.blocks[i].function)]
+        switch phase {
+        case .awaitingButton(let i), .deviceOff(let i):
+            phase = .paused(nextIndex: i)
+            phaseStart = now
+            return [.paused(next: recipe.blocks[i].function)]
+        default:
+            return []
+        }
     }
 
-    /// Sigue con la función pausada. El aparato vuelve a empezar sus 4 minutos, pero la app
-    /// solo cuenta lo que faltaba, para no pasar del tiempo del manual: al acabar, toca pulsar
-    /// el botón aunque el aparato no haya terminado.
+    /// Sigue tras la pausa: la usuaria ha encendido el aparato en la siguiente función.
     public mutating func resume(at now: Double) -> [PlayerEvent] {
-        guard case .paused(let i, let elapsed) = phase else { return [] }
-        phase = .running(index: i)
-        phaseStart = now - elapsed
-        beepSent = elapsed >= Double(DeviceSpec.halfwayBeepSeconds)
-        return [.resumed(recipe.blocks[i].function, index: i)]
+        guard case .paused(let i) = phase else { return [] }
+        return begin(index: i, function: recipe.blocks[i].function, at: now)
     }
 
     /// Avanza el reloj. Devuelve los eventos ocurridos desde la última llamada.
@@ -129,14 +128,12 @@ public struct SessionPlayer: Sendable {
         switch phase {
         case .running: max(0, Double(DeviceSpec.functionDurationSeconds) - (now - phaseStart))
         case .awaitingButton: max(0, Double(DeviceSpec.autoOffSeconds) - (now - phaseStart))
-        case .paused(_, let elapsed): Double(DeviceSpec.functionDurationSeconds) - elapsed
         default: 0
         }
     }
 
     /// Progreso 0…1 de la función actual, para el anillo coral.
     public func progress(now: Double) -> Double {
-        if case .paused(_, let elapsed) = phase { return elapsed / Double(DeviceSpec.functionDurationSeconds) }
         guard case .running = phase else { return phase == .finished ? 1 : 0 }
         return min(1, (now - phaseStart) / Double(DeviceSpec.functionDurationSeconds))
     }

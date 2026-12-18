@@ -41,32 +41,37 @@ struct SessionPlayerTests {
         #expect(p.phase == .finished)
     }
 
-    @Test func pausaYSigueContandoSoloLoQueFaltaba() {
+    @Test func pausaEntreFunciones() {
         var p = SessionPlayer(recipe: .officialA)
         _ = p.start(at: 0)
-        _ = p.update(now: 150) // pasado el pitido
-        #expect(p.pause(at: 150) == [.paused(.rf)])
-        #expect(p.phase == .paused(index: 0, elapsed: 150))
-        // En pausa el tiempo no corre ni se apaga nada.
-        #expect(p.update(now: 2000).isEmpty)
-        #expect(p.remaining(now: 2000) == 90)
-        #expect(p.currentBlock?.function == .rf)
-        #expect(p.upcomingAlerts(after: 2000).isEmpty)
+        _ = p.update(now: 240) // RF terminada, toca pulsar para EYE
+        #expect(p.pause(at: 250) == [.paused(next: .eye)])
+        #expect(p.phase == .paused(nextIndex: 1))
+        // En pausa no corre ningún reloj ni salta el apagado automático.
+        #expect(p.update(now: 5000).isEmpty)
+        #expect(p.currentBlock?.function == .eye)
+        #expect(p.upcomingAlerts(after: 5000).isEmpty)
         #expect(p.liveState(origin: .now)?.stage == .paused)
-        #expect(p.resume(at: 2000) == [.resumed(.rf, index: 0)])
-        #expect(p.remaining(now: 2000) == 90)
-        // El pitido de la mitad ya sonó antes de la pausa: no se repite.
-        #expect(p.update(now: 2089).isEmpty)
-        #expect(p.update(now: 2090) == [.functionFinished(.rf, next: .eye)])
+        // Al seguir, EYE empieza con sus 4 minutos completos.
+        #expect(p.resume(at: 5000) == [.functionStarted(.eye, index: 1)])
+        #expect(p.remaining(now: 5000) == 240)
     }
 
-    @Test func soloSePausaUnaFuncionEnMarcha() {
+    @Test func tambienSePausaConElAparatoApagadoSolo() {
+        var p = SessionPlayer(recipe: .officialA)
+        _ = p.start(at: 0)
+        _ = p.update(now: 300)
+        #expect(p.phase == .deviceOff(resumeIndex: 1))
+        #expect(p.pause(at: 310) == [.paused(next: .eye)])
+    }
+
+    @Test func conUnaFuncionEnMarchaNoHayPausa() {
         var p = SessionPlayer(recipe: .officialA)
         #expect(p.pause(at: 0).isEmpty)
         _ = p.start(at: 0)
-        _ = p.update(now: 240)
-        #expect(p.pause(at: 245).isEmpty, "esperando el botón no hay nada que pausar")
-        #expect(p.resume(at: 250).isEmpty)
+        #expect(p.pause(at: 100).isEmpty, "el aparato no tiene pausa")
+        #expect(p.phase == .running(index: 0))
+        #expect(p.resume(at: 110).isEmpty)
     }
 
     @Test func instruccionesDelBoton() {

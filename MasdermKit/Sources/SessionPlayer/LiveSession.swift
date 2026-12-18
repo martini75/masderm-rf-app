@@ -14,7 +14,7 @@ public struct LiveSessionState: Codable, Hashable, Sendable {
         case awaitingButton
         /// El aparato se ha apagado solo.
         case deviceOff
-        /// La usuaria ha pausado la sesión.
+        /// La usuaria ha pausado entre dos funciones.
         case paused
         case finished
     }
@@ -100,14 +100,13 @@ public extension SessionPlayer {
                 stage: .deviceOff, function: b.function, level: b.level, index: i, total: total,
                 countdownStart: t, countdownEnd: t, halfway: nil,
                 instruction: "El aparato se ha apagado solo. Enciéndelo y elige \(b.function.displayName).")
-        case .paused(let i, let elapsed):
+        case .paused(let i):
             let b = recipe.blocks[i]
-            let left = Int((function - elapsed).rounded(.up))
-            let t = date(phaseStart + elapsed)
+            let t = date(phaseStart)
             return LiveSessionState(
                 stage: .paused, function: b.function, level: b.level, index: i, total: total,
                 countdownStart: t, countdownEnd: t, halfway: nil,
-                instruction: "En pausa. Quedan \(left / 60):\(String(format: "%02d", left % 60)) de \(b.function.displayName). Abre la app para seguir.")
+                instruction: "En pausa. Siguiente: \(b.function.displayName). Abre la app para seguir.")
         case .finished:
             let last = recipe.blocks.count - 1
             let b = recipe.blocks[last]
