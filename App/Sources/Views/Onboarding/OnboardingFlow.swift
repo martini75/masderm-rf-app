@@ -22,6 +22,7 @@ struct OnboardingFlow: View {
     @State private var sensitive = false
     @State private var actives = false
     @State private var template: PlanTemplateID = .initiation
+    @State private var planDetail: PlanTemplate?
 
     private var contraindications: Set<Contraindication> { Set(answers.filter(\.value).map(\.key)) }
 
@@ -126,7 +127,7 @@ struct OnboardingFlow: View {
             SectionTitle("Tu plan")
             Text("Te recomendamos empezar por Iniciación: 2 semanas en nivel 1.").font(brand.font(.callout))
             ForEach(PlanTemplate.all) { t in
-                Button { template = t.id } label: {
+                Button { planDetail = t } label: {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(t.name).font(brand.font(.headline, weight: .semibold))
@@ -140,6 +141,16 @@ struct OnboardingFlow: View {
                     .background(template == t.id ? brand.coral.opacity(0.08) : brand.surfaceMuted)
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint("Muestra para qué sirve el plan y su rutina")
+            }
+            .sheet(item: $planDetail) { t in
+                NavigationStack {
+                    PlanDetailView(template: t) {
+                        template = t.id
+                        planDetail = nil
+                    }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { planDetail = nil } } }
+                }
             }
         }
     }
