@@ -142,7 +142,7 @@ struct FunctionDetailView: View {
                      ?? "Opcional: RF Eyemas o Sérum Trifásico").font(brand.font(.body))
                 if let note = function.usageNote { Text(note).font(brand.font(.callout)).foregroundStyle(brand.inkSecondary) }
                 SectionTitle("Movimientos")
-                MovementGuideCard(function: function, steps: ContentLoader.tutorial?.movementSteps(for: function) ?? [])
+                MovementGuideCard(function: function, guide: ContentLoader.tutorial?.movementGuide(for: function))
                 SectionTitle("Límite")
                 Text(limitText).font(brand.font(.body))
             }

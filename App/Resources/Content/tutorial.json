@@ -66,42 +66,86 @@
     { "q": "¿Con qué productos debo usarlo?", "a": "RF Cleanmas con CLEAN, RF Eyemas con EYE y RF Facial Cream con IMPORT, RF, EMS y JAW. Con COOL, opcionalmente RF Eyemas o Sérum Trifásico." },
     { "q": "¿Tengo que parar en algún momento?", "a": "Puedes hacer una pausa opcional cada 3 meses, coincidiendo con vacaciones (Navidad, Semana Santa y agosto). Las cremas se pueden seguir usando todo el año." }
   ],
-  "movementsProvisional": true,
+  "movementsSource": "Guía de movimientos de Cristina (Marketing), diciembre de 2026",
   "movements": {
-    "CLEAN": [
-      "Si llevas maquillaje, pon un disco de algodón en la pieza del cabezal.",
-      "Recorre frente, mejillas, mentón y cuello con movimientos ascendentes y circulares.",
-      "Desliza despacio, sin detenerte en un punto. Evita la nuez."
-    ],
-    "IMPORT": [
-      "Aplica el producto en la zona antes de empezar.",
-      "Desliza por rostro y cuello de abajo hacia arriba, con círculos pequeños.",
-      "Insiste un poco más donde más producto quieras que penetre, sin pararte."
-    ],
-    "RF": [
-      "Rostro y cuello: movimientos lentos, ascendentes y circulares.",
-      "Sube desde el cuello hacia la mandíbula, luego mejillas y frente.",
-      "Mantén el cabezal en contacto con la piel. Evita la nuez y los ganglios."
-    ],
-    "EYE": [
-      "Solo contorno de ojos, sobre el hueso de la órbita.",
-      "Desliza despacio del lagrimal hacia la sien, por debajo del ojo.",
-      "Nunca sobre el párpado superior ni el globo ocular."
-    ],
-    "EMS": [
-      "Rostro y cuello, con producto suficiente para que el cabezal deslice.",
-      "Movimientos ascendentes: del mentón a la oreja y de la mejilla a la sien.",
-      "Si el estímulo molesta, baja de nivel."
-    ],
-    "JAW": [
-      "Cuello y mandíbula.",
-      "Desliza a lo largo de la línea de la mandíbula, del mentón hacia la oreja.",
-      "En la papada y el cuello, siempre hacia arriba. Evita la nuez."
-    ],
-    "COOL": [
-      "Rostro y contorno, para calmar y descongestionar.",
-      "Pasa el cabezal despacio por toda la cara, sin vibración.",
-      "Puedes usar RF Eyemas o Sérum Trifásico si quieres."
-    ]
+    "CLEAN": {
+      "movement": "Círculos pequeños y suaves.",
+      "steps": [
+        "Frente: pequeños círculos desde el centro hacia los laterales.",
+        "Mejillas: círculos desde la nariz hacia las sienes.",
+        "Barbilla: círculos suaves por toda la zona.",
+        "Mandíbula: círculos siguiendo su contorno."
+      ],
+      "note": "Utiliza el nivel más bajo. Si llevas maquillaje, coloca el disco de algodón en el cabezal con su accesorio y utiliza Cleanmas.",
+      "image": "movimiento-clean"
+    },
+    "IMPORT": {
+      "movement": "Ascendente y circular, lento y continuo.",
+      "steps": [
+        "Cuello: desde la base hacia la mandíbula, evitando la nuez de Adán.",
+        "Mandíbula: desde la barbilla hacia las orejas.",
+        "Mejillas: desde las aletas de la nariz hacia las sienes.",
+        "Frente: desde las cejas hacia el nacimiento del cabello."
+      ],
+      "note": "El objetivo es facilitar la penetración de los productos cosméticos.",
+      "image": "movimiento-import"
+    },
+    "RF": {
+      "movement": "Ascendente, circular y en zigzag en la frente.",
+      "steps": [
+        "Cuello: desde abajo hacia arriba, evitando la nuez.",
+        "Mandíbula: desde la barbilla hacia los pómulos.",
+        "Mejillas: círculos ascendentes hacia las sienes.",
+        "Pómulos: movimientos ascendentes y circulares.",
+        "Frente: movimientos en zigzag de un lado al otro, avanzando por la zona."
+      ],
+      "note": "Presta especial atención a los pómulos y las líneas de expresión.",
+      "image": "movimiento-rf"
+    },
+    "EYE": {
+      "movement": "Semicírculos suaves de un lado a otro.",
+      "steps": [
+        "Empieza por la zona inferior del ojo.",
+        "Desliza suavemente siguiendo el contorno de la ojera.",
+        "Haz semicírculos desde el lagrimal hacia el exterior.",
+        "Trabaja ambos ojos con movimientos lentos."
+      ],
+      "note": "No pases por el párpado superior ni el globo ocular, y no presiones sobre el ojo. Utiliza el contorno específico recomendado por Masderm.",
+      "image": "movimiento-eye"
+    },
+    "EMS": {
+      "movement": "Ascendente, siguiendo las líneas de lifting.",
+      "steps": [
+        "Cuello: desde abajo hacia arriba, sin pasar por la nuez.",
+        "Mandíbula: desde el mentón hacia el ángulo mandibular.",
+        "Mejillas: desde la mandíbula hacia los pómulos.",
+        "Frente: movimientos ascendentes."
+      ],
+      "note": "Haz pasadas lentas y continuas, sin ejercer demasiada presión.",
+      "image": "movimiento-ems"
+    },
+    "JAW": {
+      "movement": "Ascendente, desde el cuello hacia la mandíbula y los pómulos.",
+      "steps": [
+        "Papada: desliza desde la zona inferior del mentón hacia el borde mandibular.",
+        "Mandíbula: desde el centro de la barbilla hacia el ángulo de la mandíbula.",
+        "Laterales: continúa desde la mandíbula hacia los pómulos.",
+        "Cuello: movimientos ascendentes, evitando la nuez de Adán."
+      ],
+      "note": "Esta función es especialmente interesante para trabajar la definición del óvalo facial.",
+      "image": "movimiento-jaw"
+    },
+    "COOL": {
+      "movement": "Ascendente y circular, lento y continuo.",
+      "steps": [
+        "Frente: desde el centro hacia los laterales.",
+        "Mejillas: desde el centro hacia las sienes.",
+        "Mandíbula: desde la barbilla hacia las orejas.",
+        "Cuello: desde abajo hacia arriba, evitando la nuez.",
+        "Ojeras: movimientos suaves y semicirculares."
+      ],
+      "note": "Es ideal para terminar la sesión y proporcionar sensación de frescor y descongestión.",
+      "image": "movimiento-cool"
+    }
   }
 }
