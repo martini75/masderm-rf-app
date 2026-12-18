@@ -52,7 +52,13 @@ public enum PlanEngine {
     public static func generate(_ request: PlanRequest) -> Plan {
         let template = PlanTemplate.template(request.template)
         let weeks = max(1, request.weeks ?? template.defaultWeeks)
-        let end = request.start.adding(days: weeks * 7 - 1)
+        // Una rutina de varias semanas distintas (Iniciación) empieza siempre en lunes:
+        // hasta entonces solo COOL, y el plan dura sus semanas completas desde ese lunes.
+        let routineStart: LocalDay = {
+            guard template.weeklyRoutine.count > 1, request.start.isoWeekday != 1 else { return request.start }
+            return request.start.adding(days: 8 - request.start.isoWeekday)
+        }()
+        let end = routineStart.adding(days: weeks * 7 - 1)
         let level = min(max(template.fixedLevel ?? request.level, DeviceSpec.levels.lowerBound), DeviceSpec.levels.upperBound)
         var isDraft = false
 
@@ -83,6 +89,26 @@ public enum PlanEngine {
                     if !place(recipe, on: day, draft: cal.isDraft), recipe.isFullSession {
                         _ = place(.coolOnly, on: day, draft: cal.isDraft)
                     }
+                }
+                day = day.adding(days: 1)
+            }
+        } else if !template.weeklyRoutine.isEmpty {
+            // Rutina fija por día de la semana: no usa los días preferidos de la usuaria.
+            let monday = routineStart.adding(days: -(routineStart.isoWeekday - 1))
+            var day = request.start
+            while day <= end {
+                let entry: PlanDay = day < routineStart
+                    ? .cool
+                    : template.routineDay(week: monday.days(to: day) / 7, weekday: day.isoWeekday) ?? .rest
+                switch entry {
+                case .session(let recipe):
+                    if !place(recipe.withLevel(level), on: day, draft: false), template.coolOnOtherDays {
+                        _ = place(.coolOnly, on: day, draft: false)
+                    }
+                case .cool:
+                    _ = place(.coolOnly, on: day, draft: false)
+                case .rest:
+                    break
                 }
                 day = day.adding(days: 1)
             }

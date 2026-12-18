@@ -68,5 +68,9 @@ cd MasdermKit && swift test
 - Capítulos del vídeo principal por función (`chapters` en `brand.json`, ahora a 0).
 - URL de los artículos del centro de ayuda (`helpArticles` en `brand.json`).
 - Consumo de producto por sesión, para el inventario.
-- Las plantillas Firmeza, Antiarrugas, Óvalo y cuello y Contorno de ojos son combinaciones propuestas
-  dentro de los límites del manual, no recomendaciones oficiales de Masderm.
+- Los planes Iniciación, Antiarrugas, Firmeza, Óvalo facial y Contorno de ojos siguen las rutinas
+  que propuso Cristina (Marketing), ajustadas a los límites del manual. No son recomendaciones
+  oficiales de Masderm.
+- La guía de movimientos (`movements` en `tutorial.json`) es la de Cristina. Las fotos
+  (`movimiento-*` en Assets) están generadas con IA a partir de una foto del aparato: sustituirlas
+  por fotos reales de Masderm si se ofrece la app a la marca.
