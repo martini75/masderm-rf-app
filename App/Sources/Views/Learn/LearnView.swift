@@ -93,6 +93,7 @@ struct TutorialSectionView: View {
                                 .overlay(Image(systemName: "drop").font(.largeTitle).foregroundStyle(brand.coral))
                             Text(p.name).font(brand.font(.headline, weight: .semibold))
                             Text(p.subtitle).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                            BuyLink(product: p)
                         }
                     }
                 case "faq":
@@ -140,6 +141,9 @@ struct FunctionDetailView: View {
                 SectionTitle("Producto")
                 Text(ContentLoader.products.first { $0.id == function.recommendedProductID }?.name
                      ?? "Opcional: RF Eyemas o Sérum Trifásico").font(brand.font(.body))
+                if let p = ContentLoader.products.first(where: { $0.id == function.recommendedProductID }) {
+                    BuyLink(product: p)
+                }
                 if let note = function.usageNote { Text(note).font(brand.font(.callout)).foregroundStyle(brand.inkSecondary) }
                 SectionTitle("Movimientos")
                 MovementGuideCard(function: function, guide: ContentLoader.tutorial?.movementGuide(for: function))
@@ -259,5 +263,22 @@ struct NativeVideoPlayer: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
         if controller.player !== player { controller.player = player }
+    }
+}
+
+/// «Comprar» que lleva a la ficha del producto en la tienda. No aparece si el producto no tiene enlace.
+struct BuyLink: View {
+    @Environment(\.brand) private var brand
+    let product: Product
+
+    var body: some View {
+        if let url = product.url {
+            Link(destination: url) {
+                Label("Comprar \(product.name)", systemImage: "bag")
+                    .font(brand.font(.footnote, weight: .semibold))
+                    .foregroundStyle(brand.coral)
+            }
+            .padding(.top, 2)
+        }
     }
 }
