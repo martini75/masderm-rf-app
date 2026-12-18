@@ -104,10 +104,7 @@ struct SkinCheckForm: View {
             Form {
                 Section(footer: Text("Autoevaluación de 1 a 5. Es tu percepción, no un diagnóstico.")) {
                     Stepper("Firmeza: \(check.firmness)", value: $check.firmness, in: 1...5)
-                    Stepper("Arrugas: \(check.wrinkles)", value: $check.wrinkles, in: 1...5)
                     Stepper("Luminosidad: \(check.radiance)", value: $check.radiance, in: 1...5)
-                    Stepper("Hidratación: \(check.hydration)", value: $check.hydration, in: 1...5)
-                    Stepper("Irritación: \(check.irritation)", value: $check.irritation, in: 1...5)
                 }
             }
             .navigationTitle("Diario de piel")
