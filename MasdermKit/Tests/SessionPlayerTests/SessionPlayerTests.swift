@@ -41,6 +41,39 @@ struct SessionPlayerTests {
         #expect(p.phase == .finished)
     }
 
+    @Test func pausaEntreFunciones() {
+        var p = SessionPlayer(recipe: .officialA)
+        _ = p.start(at: 0)
+        _ = p.update(now: 240) // RF terminada, toca pulsar para EYE
+        #expect(p.pause(at: 250) == [.paused(next: .eye)])
+        #expect(p.phase == .paused(nextIndex: 1))
+        // En pausa no corre ningún reloj ni salta el apagado automático.
+        #expect(p.update(now: 5000).isEmpty)
+        #expect(p.currentBlock?.function == .eye)
+        #expect(p.upcomingAlerts(after: 5000).isEmpty)
+        #expect(p.liveState(origin: .now)?.stage == .paused)
+        // Al seguir, EYE empieza con sus 4 minutos completos.
+        #expect(p.resume(at: 5000) == [.functionStarted(.eye, index: 1)])
+        #expect(p.remaining(now: 5000) == 240)
+    }
+
+    @Test func tambienSePausaConElAparatoApagadoSolo() {
+        var p = SessionPlayer(recipe: .officialA)
+        _ = p.start(at: 0)
+        _ = p.update(now: 300)
+        #expect(p.phase == .deviceOff(resumeIndex: 1))
+        #expect(p.pause(at: 310) == [.paused(next: .eye)])
+    }
+
+    @Test func conUnaFuncionEnMarchaNoHayPausa() {
+        var p = SessionPlayer(recipe: .officialA)
+        #expect(p.pause(at: 0).isEmpty)
+        _ = p.start(at: 0)
+        #expect(p.pause(at: 100).isEmpty, "el aparato no tiene pausa")
+        #expect(p.phase == .running(index: 0))
+        #expect(p.resume(at: 110).isEmpty)
+    }
+
     @Test func instruccionesDelBoton() {
         #expect(SessionPlayer.buttonInstruction(after: .rf, next: .eye).contains("parpadeando"))
         #expect(SessionPlayer.buttonInstruction(after: .rf, next: .rf).contains("hasta que se ilumine RF"))

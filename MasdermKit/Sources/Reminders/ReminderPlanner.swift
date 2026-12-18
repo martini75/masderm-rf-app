@@ -80,3 +80,32 @@ public enum ReminderPlanner {
         return items.dropLast().joined(separator: ", ") + " y " + items.last!
     }
 }
+
+/// Posponer el recordatorio de la sesión desde la propia notificación (30 min o 1 h).
+public enum ReminderSnooze: Int, CaseIterable, Sendable {
+    case halfHour = 30
+    case hour = 60
+
+    /// Categoría de las notificaciones de recordatorio: lleva los botones de posponer.
+    public static let categoryID = "session-reminder"
+    /// Prefijo propio para que reprogramar los recordatorios no borre un aviso pospuesto.
+    public static let idPrefix = "session-snooze-"
+
+    public var minutes: Int { rawValue }
+    public var seconds: TimeInterval { TimeInterval(rawValue * 60) }
+    public var actionID: String { "snooze-\(rawValue)" }
+    public var title: String {
+        switch self {
+        case .halfHour: "Posponer 30 min"
+        case .hour: "Posponer 1 h"
+        }
+    }
+
+    public init?(actionID: String) {
+        guard let match = Self.allCases.first(where: { $0.actionID == actionID }) else { return nil }
+        self = match
+    }
+
+    /// Un solo aviso pospuesto por día: posponer otra vez sustituye al anterior.
+    public static func id(for day: LocalDay) -> String { idPrefix + day.description }
+}

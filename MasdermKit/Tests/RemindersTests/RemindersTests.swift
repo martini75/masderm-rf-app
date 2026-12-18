@@ -70,4 +70,13 @@ struct RemindersTests {
         let p = ReminderPreferences(enabled: true, hour: 30, minute: -5)
         #expect(p.hour == 23 && p.minute == 0)
     }
+
+    @Test func posponerTreintaMinutosOUnaHora() {
+        #expect(ReminderSnooze.allCases.map(\.minutes) == [30, 60])
+        #expect(ReminderSnooze(actionID: ReminderSnooze.hour.actionID) == .hour)
+        #expect(ReminderSnooze(actionID: "otra-cosa") == nil)
+        #expect(ReminderSnooze.halfHour.seconds == 1800)
+        // Con otro prefijo: reprogramar los recordatorios no borra el aviso pospuesto.
+        #expect(!ReminderSnooze.id(for: lunes).hasPrefix(ReminderPlanner.idPrefix))
+    }
 }

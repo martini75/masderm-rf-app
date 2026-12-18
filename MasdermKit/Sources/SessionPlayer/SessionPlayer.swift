@@ -10,6 +10,8 @@ public enum PlayerEvent: Equatable, Sendable {
     case functionFinished(DeviceFunction, next: DeviceFunction)
     /// Han pasado 60 s sin pulsar: el aparato se ha apagado solo.
     case deviceAutoOff
+    /// La usuaria ha pausado entre dos funciones (le han interrumpido). `next` es la que toca al seguir.
+    case paused(next: DeviceFunction)
     case sessionFinished
 }
 
@@ -18,6 +20,8 @@ public enum PlayerPhase: Equatable, Sendable {
     case running(index: Int)
     case awaitingButton(nextIndex: Int)
     case deviceOff(resumeIndex: Int)
+    /// Pausa entre funciones: al seguir empieza la función `nextIndex`.
+    case paused(nextIndex: Int)
     case finished
 }
 
@@ -40,7 +44,7 @@ public struct SessionPlayer: Sendable {
     public var currentBlock: SessionBlock? {
         switch phase {
         case .running(let i): recipe.blocks[i]
-        case .awaitingButton(let i), .deviceOff(let i): recipe.blocks[i]
+        case .awaitingButton(let i), .deviceOff(let i), .paused(let i): recipe.blocks[i]
         default: nil
         }
     }
@@ -63,6 +67,26 @@ public struct SessionPlayer: Sendable {
     }
 
     public mutating func stop() { phase = .finished }
+
+    /// Pausa entre dos funciones. El aparato no tiene pausa: con una función en marcha no se
+    /// puede parar, así que solo se pausa cuando ha terminado una y aún no se ha pulsado el botón
+    /// (o cuando el aparato ya se ha apagado solo). La usuaria lo apaga y no corre ningún reloj.
+    public mutating func pause(at now: Double) -> [PlayerEvent] {
+        switch phase {
+        case .awaitingButton(let i), .deviceOff(let i):
+            phase = .paused(nextIndex: i)
+            phaseStart = now
+            return [.paused(next: recipe.blocks[i].function)]
+        default:
+            return []
+        }
+    }
+
+    /// Sigue tras la pausa: la usuaria ha encendido el aparato en la siguiente función.
+    public mutating func resume(at now: Double) -> [PlayerEvent] {
+        guard case .paused(let i) = phase else { return [] }
+        return begin(index: i, function: recipe.blocks[i].function, at: now)
+    }
 
     /// Avanza el reloj. Devuelve los eventos ocurridos desde la última llamada.
     public mutating func update(now: Double) -> [PlayerEvent] {

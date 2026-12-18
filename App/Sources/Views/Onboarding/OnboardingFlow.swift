@@ -23,6 +23,7 @@ struct OnboardingFlow: View {
     @State private var actives = false
     @State private var template: PlanTemplateID = .initiation
     @State private var planDetail: PlanTemplate?
+    @State private var sessionDays: Set<Int> = SessionWeekdays.standard
 
     private var contraindications: Set<Contraindication> { Set(answers.filter(\.value).map(\.key)) }
 
@@ -143,10 +144,13 @@ struct OnboardingFlow: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Muestra para qué sirve el plan y su rutina")
             }
+            SectionTitle("Tus días de tratamiento")
+            SessionDaysPicker(days: $sessionDays)
             .sheet(item: $planDetail) { t in
                 NavigationStack {
-                    PlanDetailView(template: t) {
+                    PlanDetailView(template: t, sessionDays: sessionDays) { days in
                         template = t.id
+                        sessionDays = days
                         planDetail = nil
                     }
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { planDetail = nil } } }
@@ -179,6 +183,7 @@ struct OnboardingFlow: View {
         profile.contraindications = contraindications
         profile.contraindicationsAnsweredAt = .now
         profile.lastAestheticProcedure = hadProcedure ? procedureDate : nil
+        profile.preferredWeekdays = sessionDays.sorted()
         profile.onboardingCompleted = true
         context.insert(profile)
         context.insert(DeviceRecord())

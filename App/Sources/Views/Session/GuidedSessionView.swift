@@ -148,6 +148,7 @@ struct GuidedSessionView: View {
                     .font(brand.font(.callout, weight: .semibold)).multilineTextAlignment(.center)
                 Button("Ya he pulsado") { handle(player.confirmNextFunction(at: now(.now))) }
                     .buttonStyle(.brandPrimary)
+                pauseButton
             }
         case .deviceOff:
             VStack(spacing: 8) {
@@ -155,6 +156,19 @@ struct GuidedSessionView: View {
                     .font(brand.font(.callout)).multilineTextAlignment(.center)
                 Button("Continuar") { handle(player.confirmNextFunction(at: now(.now))) }
                     .buttonStyle(.brandPrimary)
+                pauseButton
+            }
+        case .paused(let i):
+            let name = recipe.blocks[i].function.displayName
+            VStack(spacing: 8) {
+                Text("Sesión en pausa")
+                    .font(brand.font(.headline, weight: .semibold))
+                Text("Apaga el aparato manteniendo pulsado el botón (si no, se apaga solo en 1 minuto). Cuando puedas seguir, enciéndelo, elige \(name) y pulsa «Seguir».")
+                    .font(brand.font(.callout)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Seguir") { handle(player.resume(at: now(.now))) }
+                    .buttonStyle(.brandPrimary)
+                    .accessibilityIdentifier("session.resume")
             }
         default:
             if let f = player.currentBlock?.function {
@@ -163,9 +177,22 @@ struct GuidedSessionView: View {
         }
     }
 
+    /// Pausa entre funciones: el aparato no tiene pausa, así que solo se ofrece cuando una
+    /// función ha terminado y aún no ha empezado la siguiente.
+    private var pauseButton: some View {
+        Button {
+            handle(player.pause(at: now(.now)))
+        } label: {
+            Label("Pausa", systemImage: "pause.fill")
+        }
+        .buttonStyle(.brandSecondary)
+        .accessibilityIdentifier("session.pause")
+    }
+
     private var indexText: String {
         switch player.phase {
-        case .running(let i), .awaitingButton(let i), .deviceOff(let i): "Función \(i + 1) de \(recipe.blocks.count)"
+        case .running(let i), .awaitingButton(let i), .deviceOff(let i), .paused(let i):
+            "Función \(i + 1) de \(recipe.blocks.count)"
         default: ""
         }
     }
@@ -174,6 +201,7 @@ struct GuidedSessionView: View {
         switch player.phase {
         case .awaitingButton: return "para el apagado automático"
         case .deviceOff: return "aparato apagado"
+        case .paused: return "en pausa"
         default:
             if case .halfwayBeep = lastEvent { return "pasada la mitad" }
             return "restante"

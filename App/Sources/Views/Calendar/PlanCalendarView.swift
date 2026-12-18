@@ -14,6 +14,11 @@ struct PlanCalendarView: View {
     @State private var showTemplates = false
 
     private var plan: Plan? { plans.first?.plan }
+    /// Días de tratamiento de la usuaria (lunes, miércoles y viernes si no ha elegido otros).
+    private var sessionDays: Set<Int> {
+        let days = Set(profiles.first?.preferredWeekdays ?? [])
+        return SessionWeekdays.isValid(days) ? days : SessionWeekdays.standard
+    }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
 
     var body: some View {
@@ -25,7 +30,9 @@ struct PlanCalendarView: View {
                             SectionTitle(PlanTemplate.template(plan.templateID).name)
                             if plan.isDraft { BrandTag("Borrador") }
                             Spacer()
-                            NavigationLink("Ver plan") { PlanDetailView(template: PlanTemplate.template(plan.templateID)) }
+                            NavigationLink("Ver plan") {
+                                PlanDetailView(template: PlanTemplate.template(plan.templateID), sessionDays: sessionDays)
+                            }
                                 .font(brand.font(.footnote, weight: .semibold))
                                 .foregroundStyle(brand.coral)
                         }
@@ -42,6 +49,11 @@ struct PlanCalendarView: View {
                     }
                     DayKindLegend()
                     if let selected, let plan { dayDetail(selected, plan) }
+                    if let plan, plan.templateID != .coolOnly, profiles.first != nil {
+                        SectionTitle("Días de tratamiento")
+                        // Cierre explícito: pasar `changeDays` como referencia hace fallar al compilador de Xcode 26.3.
+                        SessionDaysPicker(days: Binding(get: { sessionDays }, set: { days in changeDays(days) }))
+                    }
                     Button("Cambiar de plan") { showTemplates = true }.buttonStyle(.brandSecondary)
                 }
                 .padding(20)
@@ -168,12 +180,23 @@ struct PlanCalendarView: View {
         try? context.save()
     }
 
+    /// Cambia los días de tratamiento: lo hecho se queda y el resto del plan se rehace desde hoy.
+    private func changeDays(_ days: Set<Int>) {
+        guard days != sessionDays, let profile = profiles.first else { return }
+        profile.preferredWeekdays = days.sorted()
+        if let stored = plans.first, let plan = stored.plan {
+            stored.plan = PlanEngine.changeWeekdays(days, in: plan, from: LocalDay(.now), eligibility: profile.eligibility)
+        }
+        try? context.save()
+    }
+
     private var templatePicker: some View {
         NavigationStack {
             List(PlanTemplate.all) { t in
                 NavigationLink {
-                    PlanDetailView(template: t, chooseTitle: "Empezar este plan") {
+                    PlanDetailView(template: t, chooseTitle: "Empezar este plan", sessionDays: sessionDays) { days in
                         let profile = profiles.first
+                        if t.id != .coolOnly { profile?.preferredWeekdays = days.sorted() }
                         let new = PlanEngine.generate(PlanRequest(
                             template: t.id, start: LocalDay(.now),
                             weekdays: profile.map { Set($0.preferredWeekdays) },

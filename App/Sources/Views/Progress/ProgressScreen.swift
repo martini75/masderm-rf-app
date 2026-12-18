@@ -3,19 +3,23 @@ import SwiftData
 import Charts
 import Brand
 import DeviceKnowledge
+import PlanEngine
 
-/// Seguimiento: lo que el aparato no registra. Historial, minutos por función y diario de piel.
+/// Seguimiento: lo que el aparato no registra. Días con el plan, historial, minutos por función y diario de piel.
 struct ProgressScreen: View {
     @Environment(\.brand) private var brand
     @Environment(\.modelContext) private var context
     @Query(sort: \SessionLog.date, order: .reverse) private var logs: [SessionLog]
     @Query(sort: \SkinCheck.date) private var checks: [SkinCheck]
+    @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
     @State private var showSkinCheck = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    if let plan = plans.first?.plan { planProgress(plan) }
+
                     SectionTitle("Minutos por función")
                     if logs.isEmpty {
                         Text("Aún no hay sesiones. Tu primera sesión aparecerá aquí.")
@@ -78,6 +82,37 @@ struct ProgressScreen: View {
             .navigationTitle("Progreso")
             .sheet(isPresented: $showSkinCheck) { SkinCheckForm() }
         }
+    }
+
+    /// Días que lleva con el plan actual. Cambiar de plan empieza la cuenta de nuevo.
+    private func planProgress(_ plan: Plan) -> some View {
+        let template = PlanTemplate.template(plan.templateID)
+        let today = LocalDay(.now)
+        let totalDays = plan.start.days(to: plan.end) + 1
+        let day = min(max(plan.start.days(to: today) + 1, 0), totalDays)
+        let done = plan.sessions.filter { $0.status == .done && $0.recipe.isFullSession }.count
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Días con tu plan")
+            Text(template.name).font(brand.font(.headline, weight: .semibold))
+            HStack(spacing: 12) {
+                statBox(day == 0 ? "—" : "\(day)", day == 1 ? "día de \(totalDays)" : "días de \(totalDays)")
+                statBox("\(max(1, (day + 6) / 7))", "semana de \((totalDays + 6) / 7)")
+                statBox("\(done)", done == 1 ? "sesión hecha" : "sesiones hechas")
+            }
+            ProgressView(value: Double(day), total: Double(max(totalDays, 1))).tint(brand.coral)
+            if let weeks = template.recommendedWeeks {
+                Text("Para obtener mejores resultados, mantén el plan entre \(weeks.lowerBound) y \(weeks.upperBound) semanas.")
+                    .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+            }
+        }
+    }
+
+    private func statBox(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(value).font(brand.font(.title, weight: .light))
+            Text(label).font(brand.font(.caption)).foregroundStyle(brand.inkSecondary)
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(brand.surfaceMuted)
     }
 
     private struct FunctionMinutes: Identifiable {
