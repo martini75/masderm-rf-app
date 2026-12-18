@@ -85,7 +85,7 @@ public enum PlanEngine {
             var day = request.start
             while day <= end {
                 let index = monday.days(to: day) % cal.pattern.count
-                if let recipe = cal.recipe(for: cal.pattern[index], level: level) {
+                if let recipe = cal.recipe(for: cal.entry(at: index, sessionDays: request.weekdays), level: level) {
                     if !place(recipe, on: day, draft: cal.isDraft), recipe.isFullSession {
                         _ = place(.coolOnly, on: day, draft: cal.isDraft)
                     }
@@ -93,13 +93,15 @@ public enum PlanEngine {
                 day = day.adding(days: 1)
             }
         } else if !template.weeklyRoutine.isEmpty {
-            // Rutina fija por día de la semana: no usa los días preferidos de la usuaria.
+            // Rutina fija por día de la semana. Si la usuaria ha elegido otros días de tratamiento
+            // (por ejemplo martes, jueves y sábado), las sesiones pasan a esos días en el mismo orden.
             let monday = routineStart.adding(days: -(routineStart.isoWeekday - 1))
             var day = request.start
             while day <= end {
                 let entry: PlanDay = day < routineStart
                     ? .cool
-                    : template.routineDay(week: monday.days(to: day) / 7, weekday: day.isoWeekday) ?? .rest
+                    : template.routineDay(week: monday.days(to: day) / 7, weekday: day.isoWeekday,
+                                          sessionDays: request.weekdays) ?? .rest
                 switch entry {
                 case .session(let recipe):
                     if !place(recipe.withLevel(level), on: day, draft: false), template.coolOnOtherDays {
@@ -133,6 +135,29 @@ public enum PlanEngine {
         sessions.sort { $0.day < $1.day }
         assert(RuleValidator.validate(schedule: sessions).isEmpty, "El motor generó un plan que rompe el manual")
         return Plan(templateID: template.id, start: request.start, end: end, sessions: sessions, isDraft: isDraft)
+    }
+
+    /// La usuaria cambia sus días de tratamiento con el plan ya empezado. Lo hecho hasta ayer
+    /// se queda como está; desde `today` el plan se rehace con los días nuevos, sin mover el
+    /// inicio ni el final. Si la primera sesión nueva caería justo después de una ya hecha,
+    /// ese día pasa a COOL para respetar las noches alternas.
+    public static func changeWeekdays(_ weekdays: Set<Int>, in plan: Plan, from today: LocalDay,
+                                      eligibility: Eligibility = .init()) -> Plan {
+        let level = plan.sessions.lazy.flatMap(\.recipe.blocks).compactMap(\.level).first ?? 1
+        // Una semana de margen: Iniciación puede empezar el lunes siguiente. Lo que pase del final se descarta.
+        let weeks = (plan.start.days(to: plan.end) + 1 + 6) / 7 + 1
+        let fresh = generate(PlanRequest(template: plan.templateID, start: plan.start, weeks: weeks,
+                                         weekdays: weekdays, level: level, eligibility: eligibility))
+        var sessions = plan.sessions.filter { $0.day < today }
+        for var s in fresh.sessions where s.day >= today && s.day <= plan.end {
+            if !RuleValidator.canSchedule(s.recipe, on: s.day, existing: sessions).isEmpty {
+                s.recipe = .coolOnly
+            }
+            sessions.append(s)
+        }
+        var result = plan
+        result.sessions = sessions.sorted { $0.day < $1.day }
+        return result
     }
 
     /// La usuaria se ha saltado una noche: la sesión saltada ocupa el siguiente hueco de sesión

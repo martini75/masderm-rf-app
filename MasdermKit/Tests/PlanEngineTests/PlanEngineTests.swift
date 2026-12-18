@@ -222,6 +222,108 @@ struct PlanEngineTests {
     }
 }
 
+@Suite("Cambios de Cristina del 18-12-2026")
+struct CristinaDiciembreTests {
+    let lunes = LocalDay(year: 2026, month: 12, day: 14)
+
+    @Test func ovaloEmpiezaPorJawYNoEsIgualQueFirmeza() {
+        let ovalo = PlanTemplate.template(.ovalAndNeck).allRecipes
+        let firmeza = PlanTemplate.template(.firmness).allRecipes
+        #expect(ovalo.allSatisfy { $0.blocks.map(\.function) == [.jaw, .rf, .ems, .importing, .cool] })
+        #expect(ovalo.map(\.blocks) != firmeza.map(\.blocks))
+        for r in ovalo { #expect(RuleValidator.validate(r).isEmpty) }
+    }
+
+    @Test func antiarrugasCoincideConLaTarea() {
+        let t = PlanTemplate.template(.antiWrinkle)
+        let f = { (d: Int) -> [DeviceFunction]? in
+            if case .session(let r) = t.routineDay(week: 0, weekday: d) { r.blocks.map(\.function) } else { nil }
+        }
+        #expect(f(1) == [.importing, .rf, .ems, .cool])
+        #expect(f(3) == [.rf, .eye, .ems, .jaw, .cool])
+        #expect(f(5) == [.rf, .eye, .ems, .cool])
+    }
+
+    @Test func planesDeObjetivoRecomiendan8a12SemanasYDuran12() {
+        for id in [PlanTemplateID.antiWrinkle, .firmness, .ovalAndNeck, .eyeContour] {
+            let t = PlanTemplate.template(id)
+            #expect(t.recommendedWeeks == 8...12)
+            let plan = PlanEngine.generate(PlanRequest(template: id, start: lunes))
+            #expect(plan.end == lunes.adding(days: 12 * 7 - 1))
+        }
+    }
+
+    @Test func combinacionesDeDiasValidas() {
+        #expect(SessionWeekdays.allValid.count == 7)
+        #expect(SessionWeekdays.isValid([2, 4, 6]))
+        #expect(SessionWeekdays.isValid([1, 3, 5]))
+        #expect(!SessionWeekdays.isValid([1, 3, 7]), "domingo y lunes son noches seguidas")
+        #expect(!SessionWeekdays.isValid([1, 2, 5]))
+        #expect(!SessionWeekdays.isValid([2, 4]))
+    }
+
+    @Test(arguments: PlanTemplateID.allCases)
+    func martesJuevesYSabado(_ id: PlanTemplateID) {
+        let plan = PlanEngine.generate(PlanRequest(template: id, start: lunes, weekdays: [2, 4, 6]))
+        #expect(RuleValidator.validate(schedule: plan.sessions).isEmpty)
+        guard id != .maintenance, id != .coolOnly else { return }
+        let full = Set(plan.sessions.filter(\.recipe.isFullSession).map(\.day.isoWeekday))
+        #expect(full == [2, 4, 6], "\(id)")
+    }
+
+    @Test func lasSesionesMantienenSuOrdenEnLosDiasNuevos() {
+        let normal = PlanEngine.generate(PlanRequest(template: .antiWrinkle, start: lunes))
+        let movido = PlanEngine.generate(PlanRequest(template: .antiWrinkle, start: lunes, weekdays: [2, 4, 6]))
+        for (from, to) in [(0, 1), (2, 3), (4, 5)] {
+            #expect(movido.session(on: lunes.adding(days: to))?.recipe == normal.session(on: lunes.adding(days: from))?.recipe)
+        }
+        #expect(movido.session(on: lunes)?.recipe == .coolOnly)
+    }
+
+    @Test func oficialEnMartesJuevesYSabado() {
+        let plan = PlanEngine.generate(PlanRequest(template: .official, start: lunes, weekdays: [2, 4, 6]))
+        for week in 0..<4 {
+            let expected = week.isMultiple(of: 2) ? "A" : "B"
+            for offset in 0..<7 {
+                let id = [1, 3, 5].contains(offset) ? expected : "COOL"
+                #expect(plan.session(on: lunes.adding(days: week * 7 + offset))?.recipe.id == id)
+            }
+        }
+    }
+
+    @Test func iniciacionEnMartesJuevesYSabado() {
+        let plan = PlanEngine.generate(PlanRequest(template: .initiation, start: lunes, weekdays: [2, 4, 6]))
+        let f = { (d: Int) in plan.session(on: lunes.adding(days: d))?.recipe.blocks.map(\.function) }
+        #expect(f(0) == [.cool])
+        #expect(f(1) == [.clean, .cool])
+        #expect(f(3) == [.importing, .cool])
+        #expect(f(5) == [.rf, .cool])
+        #expect(f(6) == nil) // domingo: descanso
+        #expect(plan.fullSessionCount == 6)
+    }
+
+    @Test func diasNoValidosSeIgnoran() {
+        let normal = PlanEngine.generate(PlanRequest(template: .firmness, start: lunes))
+        let raro = PlanEngine.generate(PlanRequest(template: .firmness, start: lunes, weekdays: [1, 2, 3]))
+        #expect(normal.sessions == raro.sessions)
+    }
+
+    @Test func cambiarDiasConElPlanEmpezado() {
+        var plan = PlanEngine.generate(PlanRequest(template: .firmness, start: lunes))
+        plan.sessions[0].status = .done // lunes hecho
+        let martes = lunes.adding(days: 1)
+        let after = PlanEngine.changeWeekdays([2, 4, 6], in: plan, from: martes)
+        #expect(after.session(on: lunes)?.status == .done)
+        #expect(after.start == plan.start && after.end == plan.end)
+        // El martes iría justo después de la sesión del lunes: pasa a COOL.
+        #expect(after.session(on: martes)?.recipe == .coolOnly)
+        #expect(after.session(on: lunes.adding(days: 3))?.recipe.isFullSession == true) // jueves
+        #expect(after.session(on: lunes.adding(days: 4))?.recipe == .coolOnly) // viernes
+        #expect(after.session(on: lunes.adding(days: 8))?.recipe.isFullSession == true) // martes siguiente
+        #expect(RuleValidator.validate(schedule: after.sessions).isEmpty)
+    }
+}
+
 @Suite("Progresión y pausas")
 struct ProgressionTests {
     @Test func subirNivelSoloSeSugiere() {
