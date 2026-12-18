@@ -51,7 +51,8 @@ struct PlanCalendarView: View {
                     if let selected, let plan { dayDetail(selected, plan) }
                     if let plan, plan.templateID != .coolOnly, profiles.first != nil {
                         SectionTitle("Días de tratamiento")
-                        SessionDaysPicker(days: Binding(get: { sessionDays }, set: changeDays))
+                        // Cierre explícito: pasar `changeDays` como referencia hace fallar al compilador de Xcode 26.3.
+                        SessionDaysPicker(days: Binding(get: { sessionDays }, set: { days in changeDays(days) }))
                     }
                     Button("Cambiar de plan") { showTemplates = true }.buttonStyle(.brandSecondary)
                 }
