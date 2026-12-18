@@ -41,11 +41,41 @@ public struct OfficialCalendar: Codable, Sendable, Hashable {
     }
 }
 
+/// Lo que aporta cada función dentro de un plan. Se enseña al tocar el plan, antes de la rutina.
+public struct FunctionFocus: Sendable, Hashable {
+    public let function: DeviceFunction
+    public let benefit: String
+
+    public init(_ function: DeviceFunction, _ benefit: String) {
+        self.function = function
+        self.benefit = benefit
+    }
+}
+
+/// Qué toca un día concreto en un plan con rutina semanal.
+public enum PlanDay: Sendable, Hashable {
+    case session(SessionRecipe)
+    case cool
+    case rest
+}
+
+/// Rutina fija por día de la semana (1 = lunes … 7 = domingo).
+/// Los días que no aparecen son COOL o descanso según `coolOnOtherDays` de la plantilla.
+public struct WeekRoutine: Sendable, Hashable {
+    public let title: String?
+    public let days: [Int: PlanDay]
+
+    public init(title: String? = nil, days: [Int: PlanDay]) {
+        self.title = title
+        self.days = days
+    }
+}
+
 public struct PlanTemplate: Sendable, Identifiable, Hashable {
     public let id: PlanTemplateID
     public let name: String
     public let summary: String
-    /// Sesiones completas que se van alternando.
+    /// Sesiones completas que se van alternando (planes sin rutina semanal fija).
     public let rotation: [SessionRecipe]
     /// Días preferidos para las sesiones completas (1 = lunes … 7 = domingo).
     public let defaultWeekdays: Set<Int>
@@ -54,44 +84,141 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
     public let defaultWeeks: Int
     /// Nivel fijo (Iniciación va siempre en nivel 1).
     public let fixedLevel: Int?
+    /// Rutina día a día. Si hay más de una semana, se recorren en orden y luego se repiten.
+    /// Cuando existe, manda sobre `rotation` y `defaultWeekdays`.
+    public let weeklyRoutine: [WeekRoutine]
+    /// Para qué sirve cada función en este plan («Prioridad»).
+    public let focus: [FunctionFocus]
+    /// Aviso corto, por ejemplo cuándo conviene hacerlo.
+    public let note: String?
+
+    public init(id: PlanTemplateID, name: String, summary: String,
+                rotation: [SessionRecipe] = [], defaultWeekdays: Set<Int> = [1, 3, 5],
+                coolOnOtherDays: Bool = true, defaultWeeks: Int = 4, fixedLevel: Int? = nil,
+                weeklyRoutine: [WeekRoutine] = [], focus: [FunctionFocus] = [], note: String? = nil) {
+        self.id = id
+        self.name = name
+        self.summary = summary
+        self.rotation = rotation
+        self.defaultWeekdays = weeklyRoutine.isEmpty
+            ? defaultWeekdays
+            : Set(weeklyRoutine.flatMap { $0.days.compactMap { if case .session = $0.value { $0.key } else { nil } } })
+        self.coolOnOtherDays = coolOnOtherDays
+        self.defaultWeeks = defaultWeeks
+        self.fixedLevel = fixedLevel
+        self.weeklyRoutine = weeklyRoutine
+        self.focus = focus
+        self.note = note
+    }
+
+    /// Todas las sesiones completas que puede proponer el plan.
+    public var allRecipes: [SessionRecipe] {
+        rotation + weeklyRoutine.flatMap { week in
+            week.days.sorted { $0.key < $1.key }.compactMap { if case .session(let r) = $0.value { r } else { nil } }
+        }
+    }
+
+    /// Qué toca el día `weekday` de la semana `weekIndex` (contando desde 0) en un plan con rutina.
+    public func routineDay(week weekIndex: Int, weekday: Int) -> PlanDay? {
+        guard !weeklyRoutine.isEmpty else { return nil }
+        let week = weeklyRoutine[weekIndex % weeklyRoutine.count]
+        return week.days[weekday] ?? (coolOnOtherDays ? .cool : .rest)
+    }
+
+    // Rutinas de los planes de Cristina (Marketing), revisadas contra los límites del manual.
+    // El orden de las funciones es el del botón del aparato: CLEAN, IMPORT, RF, EYE, EMS, JAW, COOL.
+
+    private static func s(_ id: String, _ name: String, _ f: [DeviceFunction]) -> PlanDay {
+        .session(SessionRecipe(id: id, name: name, functions: f))
+    }
 
     public static let all: [PlanTemplate] = [
         PlanTemplate(id: .official, name: "Oficial Masderm",
                      summary: "El calendario de 4 semanas del manual: Sesión A lunes, miércoles y viernes en las semanas 1 y 3, Sesión B en las semanas 2 y 4, y COOL el resto de días.",
-                     rotation: [.officialA, .officialB], defaultWeekdays: [1, 3, 5],
-                     coolOnOtherDays: true, defaultWeeks: 4, fixedLevel: nil),
+                     rotation: [.officialA, .officialB]),
         PlanTemplate(id: .initiation, name: "Iniciación",
-                     summary: "2 semanas en nivel 1 para que tu piel se acostumbre.",
-                     rotation: [.officialA, .officialB], defaultWeekdays: [1, 3, 5],
-                     coolOnOtherDays: true, defaultWeeks: 2, fixedLevel: 1),
-        PlanTemplate(id: .firmness, name: "Firmeza",
-                     summary: "Más minutos de RF dentro del máximo de 8 por sesión.",
-                     rotation: [SessionRecipe(id: "firmeza", name: "Firmeza", functions: [.rf, .rf, .ems, .jaw, .cool]),
-                                .officialB],
-                     defaultWeekdays: [1, 3, 5], coolOnOtherDays: true, defaultWeeks: 4, fixedLevel: nil),
+                     summary: "2 semanas en nivel 1 para que tu piel conozca las funciones poco a poco.",
+                     defaultWeeks: 2, fixedLevel: 1,
+                     weeklyRoutine: [
+                        WeekRoutine(title: "Semana 1 · Adaptación", days: [
+                            1: s("ini-1-lun", "Adaptación: CLEAN", [.clean, .cool]),
+                            2: .cool,
+                            3: s("ini-1-mie", "Adaptación: IMPORT", [.importing, .cool]),
+                            4: .rest,
+                            5: s("ini-1-vie", "Adaptación: RF", [.rf, .cool]),
+                            6: .cool,
+                            7: .rest,
+                        ]),
+                        WeekRoutine(title: "Semana 2 · Introducción", days: [
+                            1: s("ini-2-lun", "Introducción: CLEAN y EMS", [.clean, .ems, .cool]),
+                            2: .cool,
+                            3: s("ini-2-mie", "Introducción: IMPORT y RF", [.importing, .rf, .cool]),
+                            4: .rest,
+                            5: s("ini-2-vie", "Introducción: EYE y JAW", [.eye, .jaw, .cool]),
+                            6: .cool,
+                            7: .rest,
+                        ]),
+                     ],
+                     note: "Recomendado las 2 primeras semanas con el aparato."),
         PlanTemplate(id: .antiWrinkle, name: "Antiarrugas",
-                     summary: "Combina RF y EYE con EMS, siempre dentro de los límites del manual.",
-                     rotation: [SessionRecipe(id: "antiarrugas", name: "Antiarrugas", functions: [.rf, .eye, .ems, .ems, .cool]),
-                                .officialB],
-                     defaultWeekdays: [1, 3, 5], coolOnOtherDays: true, defaultWeeks: 4, fixedLevel: nil),
-        PlanTemplate(id: .ovalAndNeck, name: "Óvalo y cuello",
-                     summary: "Prioriza JAW y EMS.",
-                     rotation: [SessionRecipe(id: "ovalo", name: "Óvalo y cuello", functions: [.rf, .importing, .jaw, .jaw, .cool]),
-                                SessionRecipe(id: "ovalo-b", name: "Óvalo y cuello B", functions: [.clean, .rf, .jaw, .ems, .cool])],
-                     defaultWeekdays: [1, 3, 5], coolOnOtherDays: true, defaultWeeks: 4, fixedLevel: nil),
+                     summary: "RF, IMPORT y EYE para las líneas de expresión, con EMS para tonificar.",
+                     weeklyRoutine: [WeekRoutine(days: [
+                        // Cristina proponía RF + IMPORT + EMS + EYE + COOL el lunes y el viernes, pero
+                        // RF, IMPORT y EYE suman 12 minutos de radiofrecuencia y el manual permite 8.
+                        1: s("arrugas-lun", "Antiarrugas: RF e IMPORT", [.importing, .rf, .ems, .cool]),
+                        3: s("arrugas-mie", "Antiarrugas: RF y EYE", [.rf, .eye, .ems, .jaw, .cool]),
+                        5: s("arrugas-vie", "Antiarrugas: RF y EYE", [.rf, .eye, .ems, .cool]),
+                     ])],
+                     focus: [
+                        FunctionFocus(.rf, "Estimulación de colágeno y elastina."),
+                        FunctionFocus(.importing, "Favorece la penetración de los activos."),
+                        FunctionFocus(.eye, "Líneas del contorno de ojos."),
+                        FunctionFocus(.ems, "Tonificación facial."),
+                     ]),
+        PlanTemplate(id: .firmness, name: "Firmeza",
+                     summary: "RF y EMS en cada sesión para una piel más firme y tonificada.",
+                     weeklyRoutine: [WeekRoutine(days: [
+                        1: s("firmeza", "Firmeza", [.importing, .rf, .ems, .jaw, .cool]),
+                        3: s("firmeza", "Firmeza", [.importing, .rf, .ems, .jaw, .cool]),
+                        5: s("firmeza", "Firmeza", [.importing, .rf, .ems, .jaw, .cool]),
+                     ])],
+                     focus: [
+                        FunctionFocus(.rf, "Colágeno y elastina."),
+                        FunctionFocus(.ems, "Tonificación muscular."),
+                        FunctionFocus(.jaw, "Trabajo de la zona mandibular."),
+                        FunctionFocus(.importing, "Complemento para los activos reafirmantes."),
+                     ]),
+        PlanTemplate(id: .ovalAndNeck, name: "Óvalo facial",
+                     summary: "JAW y EMS para definir mandíbula y papada, con RF para la firmeza.",
+                     weeklyRoutine: [WeekRoutine(days: [
+                        1: s("ovalo", "Óvalo facial", [.importing, .rf, .ems, .jaw, .cool]),
+                        3: s("ovalo", "Óvalo facial", [.importing, .rf, .ems, .jaw, .cool]),
+                        5: s("ovalo", "Óvalo facial", [.importing, .rf, .ems, .jaw, .cool]),
+                     ])],
+                     focus: [
+                        FunctionFocus(.jaw, "Especialmente mandíbula y papada."),
+                        FunctionFocus(.ems, "Tonificación."),
+                        FunctionFocus(.rf, "Firmeza de la piel."),
+                        FunctionFocus(.importing, "Complemento."),
+                     ]),
         PlanTemplate(id: .eyeContour, name: "Contorno de ojos",
-                     summary: "Prioriza EYE, con RF Eyemas.",
-                     rotation: [SessionRecipe(id: "ojos", name: "Contorno de ojos", functions: [.eye, .eye, .ems, .jaw, .cool]),
-                                .officialA],
-                     defaultWeekdays: [1, 3, 5], coolOnOtherDays: true, defaultWeeks: 4, fixedLevel: nil),
+                     summary: "Sesiones cortas centradas en el contorno de ojos.",
+                     weeklyRoutine: [WeekRoutine(days: [
+                        1: s("ojos", "Contorno de ojos", [.importing, .eye, .cool]),
+                        3: s("ojos", "Contorno de ojos", [.importing, .eye, .cool]),
+                        5: s("ojos", "Contorno de ojos", [.importing, .eye, .cool]),
+                     ])],
+                     focus: [
+                        FunctionFocus(.eye, "Función específica para el contorno."),
+                        FunctionFocus(.importing, "Favorece la absorción del producto."),
+                        FunctionFocus(.cool, "Descongestiona y calma."),
+                     ]),
         PlanTemplate(id: .maintenance, name: "Mantenimiento",
                      summary: "2 sesiones a la semana para mantener resultados.",
-                     rotation: [.officialA, .officialB], defaultWeekdays: [2, 5],
-                     coolOnOtherDays: true, defaultWeeks: 8, fixedLevel: nil),
+                     rotation: [.officialA, .officialB], defaultWeekdays: [2, 5], defaultWeeks: 8),
         PlanTemplate(id: .coolOnly, name: "Solo COOL",
                      summary: "4 minutos de frío a diario. Sin radiofrecuencia ni EMS.",
-                     rotation: [], defaultWeekdays: [],
-                     coolOnOtherDays: true, defaultWeeks: 4, fixedLevel: nil),
+                     defaultWeekdays: []),
     ]
 
     public static func template(_ id: PlanTemplateID) -> PlanTemplate {

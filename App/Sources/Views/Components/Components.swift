@@ -63,12 +63,14 @@ struct FaceZoneView: View {
             ctx.stroke(neck, with: .color(brand.ink), lineWidth: 1)
 
             // Trayectorias ascendentes
-            for x in [0.32, 0.68] {
+            for x: CGFloat in [0.32, 0.68] {
                 var arrow = Path()
-                let y0 = h * (0.62 - 0.05 * phase), y1 = h * (0.30 - 0.05 * phase)
+                let y0: CGFloat = h * (0.62 - 0.05 * phase)
+                let y1: CGFloat = h * (0.30 - 0.05 * phase)
+                let midY: CGFloat = (y0 + y1) / 2
                 arrow.move(to: CGPoint(x: w * x, y: y0))
                 arrow.addQuadCurve(to: CGPoint(x: w * (x < 0.5 ? x - 0.04 : x + 0.04), y: y1),
-                                   control: CGPoint(x: w * (x < 0.5 ? x - 0.08 : x + 0.08), y: (y0 + y1) / 2))
+                                   control: CGPoint(x: w * (x < 0.5 ? x - 0.08 : x + 0.08), y: midY))
                 ctx.stroke(arrow, with: .color(brand.coral), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 4]))
             }
         }

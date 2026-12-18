@@ -9,7 +9,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.1"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   MasdermKit:
@@ -30,16 +30,27 @@ targets:
         product: SessionPlayer
       - package: MasdermKit
         product: Brand
+      - package: MasdermKit
+        product: Updates
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Masderm RF
+        # XcodeGen pone "1" y "1.0" fijos si no se indica: TestFlight rechaza repetir el número de build.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleDevelopmentRegion: es
         CFBundleLocalizations: [es, en, fr, it, pt, de]
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Light
         NSSupportsLiveActivities: true
+        ITSAppUsesNonExemptEncryption: false
+        # De dónde salen las actualizaciones automáticas (release.json y contenido/). Es la rama
+        # «actualizaciones», que escriben los workflows. Si el repositorio pasa a privado, hay que
+        # apuntar esto a un sitio público (ver docs/ACTUALIZACIONES.md).
+        MasdermUpdatesFeedURL: https://raw.githubusercontent.com/martini75/masderm-rf-app/actualizaciones
         NSFaceIDUsageDescription: Protege tus fotos de progreso y tu diario de piel con Face ID.
         NSCameraUsageDescription: Para hacer fotos de progreso con la guía de encuadre. Las fotos se quedan en tu iPhone.
         NSPhotoLibraryUsageDescription: Para elegir fotos de progreso. Las fotos se quedan en tu iPhone.
@@ -66,3 +77,4 @@ schemes:
         - package: MasdermKit/DeviceKnowledgeTests
         - package: MasdermKit/PlanEngineTests
         - package: MasdermKit/SessionPlayerTests
+        - package: MasdermKit/UpdatesTests
