@@ -1,0 +1,30 @@
+# Publica el contenido (manual, productos, marca) para que llegue POR AIRE a las apps
+# instaladas, sin compilar ni pasar por TestFlight. Se lanza solo al cambiar
+# App/Resources/Content en main, y a mano desde Actions. Ver docs/ACTUALIZACIONES.md.
+name: Publicar contenido
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "App/Resources/Content/**"
+  workflow_dispatch:
+
+concurrency:
+  group: rama-actualizaciones
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar y preparar el contenido
+        run: python3 ci/feed.py contenido App/Resources/Content "$RUNNER_TEMP/feed" "${GITHUB_SHA::7}"
+      - name: Publicarlo en la rama actualizaciones
+        run: ci/publicar_feed.sh "$RUNNER_TEMP/feed" "Contenido de ${GITHUB_SHA::7}"

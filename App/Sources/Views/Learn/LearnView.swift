@@ -8,7 +8,7 @@ import PlanEngine
 struct LearnView: View {
     @Environment(\.brand) private var brand
     @State private var query = ""
-    private let content = ContentLoader.tutorial
+    private var content: TutorialContent? { ContentLoader.tutorial }
 
     var body: some View {
         NavigationStack {
@@ -141,6 +141,8 @@ struct FunctionDetailView: View {
                 Text(ContentLoader.products.first { $0.id == function.recommendedProductID }?.name
                      ?? "Opcional: RF Eyemas o Sérum Trifásico").font(brand.font(.body))
                 if let note = function.usageNote { Text(note).font(brand.font(.callout)).foregroundStyle(brand.inkSecondary) }
+                SectionTitle("Movimientos")
+                MovementGuideCard(function: function, guide: ContentLoader.tutorial?.movementGuide(for: function))
                 SectionTitle("Límite")
                 Text(limitText).font(brand.font(.body))
             }
@@ -158,28 +160,104 @@ struct FunctionDetailView: View {
     }
 }
 
-/// Vídeo oficial en streaming desde masderm.com, con póster mientras carga y enlace de respaldo.
+/// Vídeo oficial en streaming desde masderm.com. En la lista se ve el póster; al tocarlo
+/// el vídeo se abre siempre a pantalla completa (fondo negro, vertical u horizontal según
+/// el vídeo, con giro a horizontal) y suena aunque el iPhone esté en silencio.
 struct BrandVideoPlayer: View {
     @Environment(\.brand) private var brand
     let video: BrandConfig.Video
-    @State private var player: AVPlayer?
+    @State private var isPlaying = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ZStack {
-                if let player {
-                    VideoPlayer(player: player)
-                } else {
+            Button { isPlaying = true } label: {
+                ZStack {
+                    Color.black
                     AsyncImage(url: video.poster) { img in img.resizable().scaledToFill() } placeholder: { brand.surfaceMuted }
-                    Button { player = AVPlayer(url: video.url); player?.play() } label: {
-                        Image(systemName: "play.circle.fill").font(.system(size: 56)).foregroundStyle(.white)
-                    }
-                    .accessibilityLabel("Reproducir \(video.title)")
+                    Image(systemName: "play.circle.fill")
+                        .font(.system(size: 56))
+                        .foregroundStyle(.white)
+                        .shadow(radius: 6)
                 }
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .clipped()
+                .contentShape(Rectangle())
             }
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .clipped()
+            .buttonStyle(.plain)
+            .accessibilityLabel("Reproducir \(video.title)")
             Text(video.title).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
         }
+        .fullScreenCover(isPresented: $isPlaying) {
+            FullScreenVideo(url: video.url)
+        }
+    }
+}
+
+/// Reproductor a pantalla completa con botón de cerrar.
+struct FullScreenVideo: View {
+    @Environment(\.dismiss) private var dismiss
+    let url: URL
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.ignoresSafeArea()
+            if let player {
+                NativeVideoPlayer(player: player).ignoresSafeArea()
+            }
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(.black.opacity(0.45), in: Circle())
+            }
+            .padding(.leading, 16)
+            .padding(.top, 8)
+            .accessibilityLabel("Cerrar vídeo")
+        }
+        .statusBarHidden()
+        .onAppear {
+            VideoAudio.activate()
+            OrientationLock.allowRotation()
+            let p = AVPlayer(url: url)
+            player = p
+            p.play()
+        }
+        .onDisappear {
+            player?.pause()
+            player = nil
+            OrientationLock.backToPortrait()
+        }
+    }
+}
+
+/// Sesión de audio para vídeo: con la categoría por defecto, iOS silencia el sonido
+/// si el interruptor de silencio del iPhone está activado.
+enum VideoAudio {
+    @MainActor static func activate() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback)
+        try? session.setActive(true)
+    }
+}
+
+/// AVPlayerViewController de AVKit, con sus controles nativos (pausa, barra de tiempo,
+/// AirPlay, Picture in Picture). El vídeo se ajusta a la pantalla sin recortarse.
+struct NativeVideoPlayer: UIViewControllerRepresentable {
+    let player: AVPlayer
+
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let controller = AVPlayerViewController()
+        controller.player = player
+        controller.showsPlaybackControls = true
+        controller.videoGravity = .resizeAspect
+        controller.allowsPictureInPicturePlayback = true
+        controller.view.backgroundColor = .black
+        return controller
+    }
+
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        if controller.player !== player { controller.player = player }
     }
 }

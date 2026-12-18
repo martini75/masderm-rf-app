@@ -24,6 +24,10 @@ struct PlanCalendarView: View {
                         HStack {
                             SectionTitle(PlanTemplate.template(plan.templateID).name)
                             if plan.isDraft { BrandTag("Borrador") }
+                            Spacer()
+                            NavigationLink("Ver plan") { PlanDetailView(template: PlanTemplate.template(plan.templateID)) }
+                                .font(brand.font(.footnote, weight: .semibold))
+                                .foregroundStyle(brand.coral)
                         }
                         if plan.isDraft {
                             Text("Falta la asignación exacta por día del manual. De momento: Sesión A y B en noches alternas y COOL el resto.")
@@ -167,15 +171,17 @@ struct PlanCalendarView: View {
     private var templatePicker: some View {
         NavigationStack {
             List(PlanTemplate.all) { t in
-                Button {
-                    let profile = profiles.first
-                    let new = PlanEngine.generate(PlanRequest(
-                        template: t.id, start: LocalDay(.now),
-                        weekdays: profile.map { Set($0.preferredWeekdays) },
-                        eligibility: profile?.eligibility ?? .init()))
-                    context.insert(StoredPlan(plan: new))
-                    try? context.save()
-                    showTemplates = false
+                NavigationLink {
+                    PlanDetailView(template: t, chooseTitle: "Empezar este plan") {
+                        let profile = profiles.first
+                        let new = PlanEngine.generate(PlanRequest(
+                            template: t.id, start: LocalDay(.now),
+                            weekdays: profile.map { Set($0.preferredWeekdays) },
+                            eligibility: profile?.eligibility ?? .init()))
+                        context.insert(StoredPlan(plan: new))
+                        try? context.save()
+                        showTemplates = false
+                    }
                 } label: {
                     VStack(alignment: .leading) {
                         Text(t.name).font(brand.font(.headline, weight: .semibold)).foregroundStyle(brand.ink)

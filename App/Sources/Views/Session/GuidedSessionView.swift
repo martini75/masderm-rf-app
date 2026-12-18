@@ -27,6 +27,7 @@ struct GuidedSessionView: View {
     @State private var feedback = SessionFeedback(level: 1, comfort: 4)
     @State private var note = ""
     @State private var showHelp: DeviceFunction?
+    @State private var tutorial = ContentLoader.tutorial
 
     init(recipe: SessionRecipe, demo: Bool = false) {
         self.recipe = recipe
@@ -99,6 +100,7 @@ struct GuidedSessionView: View {
     private var playing: some View {
         TimelineView(.periodic(from: .now, by: demo ? 0.05 : 0.5)) { tl in
             let t = now(tl.date)
+            ScrollView {
             VStack(spacing: 16) {
                 if let block = player.currentBlock {
                     HStack {
@@ -116,14 +118,19 @@ struct GuidedSessionView: View {
                             Text(phaseCaption).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
                         }
                     }
-                    .frame(width: 230, height: 230)
+                    .frame(width: 200, height: 200)
 
-                    FaceZoneView(function: block.function).frame(height: 150)
+                    // La foto de la guía de movimientos ya enseña la zona.
+                    if tutorial?.movementGuide(for: block.function)?.image == nil {
+                        FaceZoneView(function: block.function).frame(height: 110)
+                    }
 
                     Text(productLine(block.function)).font(brand.font(.callout))
                     actionArea
                 }
             }
+            }
+            .scrollIndicators(.hidden)
             .onChange(of: Int(t)) { handle(player.update(now: now(.now))) }
         }
     }
@@ -145,8 +152,9 @@ struct GuidedSessionView: View {
                     .buttonStyle(.brandPrimary)
             }
         default:
-            Text("Desliza despacio, hacia arriba y en círculos. Evita la nuez.")
-                .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+            if let f = player.currentBlock?.function {
+                MovementGuideCard(function: f, guide: tutorial?.movementGuide(for: f), compact: true)
+            }
         }
     }
 
@@ -242,5 +250,75 @@ struct GuidedSessionView: View {
     private func timeString(_ s: Double) -> String {
         let total = Int(s.rounded(.up))
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+/// Guía de movimientos de una función: foto con las flechas, movimiento y zonas.
+/// En la sesión (`compact`) la foto es más pequeña y se amplía al tocarla.
+struct MovementGuideCard: View {
+    @Environment(\.brand) private var brand
+    let function: DeviceFunction
+    let guide: TutorialContent.MovementGuide?
+    var compact = false
+    @State private var zoomed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let name = guide?.image, UIImage(named: name) != nil {
+                Button { zoomed = true } label: {
+                    Image(name).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: compact ? 190 : 420)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Movimientos de \(function.displayName). Toca para ampliar.")
+            }
+            Text("Movimientos · \(function.displayName)")
+                .font(brand.font(.footnote, weight: .semibold))
+                .foregroundStyle(brand.coral)
+            if let guide {
+                Text(guide.movement).font(brand.font(.callout, weight: .semibold))
+                ForEach(Array(guide.steps.enumerated()), id: \.offset) { _, step in
+                    zoneLine(step)
+                }
+                if let note = guide.note {
+                    Text(note).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("Desliza despacio, hacia arriba y en círculos. Evita la nuez.")
+                    .font(brand.font(.callout))
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(brand.surfaceMuted)
+        .fullScreenCover(isPresented: $zoomed) {
+            ZStack(alignment: .topTrailing) {
+                Color.black.ignoresSafeArea()
+                if let name = guide?.image {
+                    Image(name).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                Button { zoomed = false } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 30)).foregroundStyle(.white)
+                }
+                .padding()
+                .accessibilityLabel("Cerrar")
+            }
+        }
+    }
+
+    /// "Frente: círculos…" → zona en negrita y el resto normal.
+    private func zoneLine(_ step: String) -> some View {
+        let parts = step.split(separator: ":", maxSplits: 1).map(String.init)
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Circle().fill(brand.coral).frame(width: 5, height: 5)
+            if parts.count == 2 {
+                (Text(parts[0] + ":").bold() + Text(parts[1]))
+                    .font(brand.font(.callout)).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(step).font(brand.font(.callout)).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
