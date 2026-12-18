@@ -35,7 +35,7 @@ public struct PlanRequest: Sendable {
     public var officialCalendar: OfficialCalendar
 
     public init(template: PlanTemplateID, start: LocalDay, weeks: Int? = nil, weekdays: Set<Int>? = nil,
-                level: Int = 1, eligibility: Eligibility = .init(), officialCalendar: OfficialCalendar = .draft) {
+                level: Int = 1, eligibility: Eligibility = .init(), officialCalendar: OfficialCalendar = .manual) {
         self.template = template
         self.start = start
         self.weeks = weeks
