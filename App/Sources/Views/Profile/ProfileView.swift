@@ -17,11 +17,14 @@ struct ProfileView: View {
                     Section("Tú") {
                         LabeledContent("Nombre", value: p.name)
                         LabeledContent("Objetivos", value: p.goals.map(\.title).joined(separator: ", "))
-                        LabeledContent("Hora habitual", value: "\(p.preferredHour):00")
+                        LabeledContent("Hora habitual", value: String(format: "%d:%02d", p.preferredHour, p.preferredMinute))
                         if p.needsContraindicationRecheck {
                             Text("Han pasado 6 meses: revisa el cuestionario de seguridad.").foregroundStyle(brand.coralDeep)
                         }
                     }
+                }
+                if let p = profiles.first {
+                    RemindersSection(profile: p)
                 }
                 if let d = devices.first {
                     Section("Tu aparato") {
@@ -58,5 +61,62 @@ struct ProfileView: View {
     private func deleteAll() {
         for type in AppSchema.models { try? context.delete(model: type) }
         try? context.save()
+    }
+}
+
+/// Activar los recordatorios y elegir la hora.
+private struct RemindersSection: View {
+    @Environment(\.brand) private var brand
+    @Environment(\.openURL) private var openURL
+    @Bindable var profile: UserProfile
+    @State private var denied = false
+
+    var body: some View {
+        Section {
+            Toggle("Recordarme las sesiones", isOn: $profile.remindersEnabled)
+            if profile.remindersEnabled {
+                DatePicker("Hora", selection: time, displayedComponents: .hourAndMinute)
+            }
+            if denied {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Las notificaciones están desactivadas para la app.")
+                        .foregroundStyle(brand.coralDeep)
+                    Button("Abrir Ajustes") {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                    }
+                }
+            }
+        } header: {
+            Text("Recordatorios")
+        } footer: {
+            Text("Te avisamos solo los días que toca sesión según tu plan. Durante la sesión, la cuenta atrás se ve en la pantalla bloqueada y te avisamos a los 2 minutos y cuando toca pulsar el botón.")
+        }
+        .onChange(of: profile.remindersEnabled) { _, on in
+            guard on else { return }
+            Task { await checkPermission() }
+        }
+        .task {
+            if profile.remindersEnabled { await checkPermission() }
+        }
+    }
+
+    /// Pide permiso la primera vez. Si la usuaria lo deniega, apaga el interruptor.
+    private func checkPermission() async {
+        let allowed = await NotificationService.shared.requestAuthorization()
+        denied = !allowed
+        if !allowed { profile.remindersEnabled = false }
+    }
+
+    private var time: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: profile.preferredHour, minute: profile.preferredMinute,
+                                      second: 0, of: .now) ?? .now
+            },
+            set: { date in
+                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                profile.preferredHour = c.hour ?? 21
+                profile.preferredMinute = c.minute ?? 0
+            })
     }
 }

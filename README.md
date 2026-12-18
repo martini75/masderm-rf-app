@@ -32,8 +32,11 @@ cd MasdermKit && swift test
 | `MasdermKit/Sources/DeviceKnowledge` | Las 7 funciones, ficha técnica, límites de seguridad, contraindicaciones y pasos de uso del manual, como datos. |
 | `MasdermKit/Sources/PlanEngine` | Motor de reglas puro: plantillas de plan, calendario oficial del manual, validador, recolocar sesiones, pausa por irritación, progresión de nivel y pausas de vacaciones. |
 | `MasdermKit/Sources/SessionPlayer` | Temporizador fiel al aparato (4 min, pitido a los 2, minuto de apagado automático) y batería estimada. |
+| `MasdermKit/Sources/Reminders` | Qué recordatorios de sesión programar a partir del plan (solo lee el plan). |
 | `MasdermKit/Sources/Brand` | BrandConfig (marca blanca) y componentes con el look de masderm.com. |
 | `App/Sources` | App SwiftUI + SwiftData: onboarding, Hoy, sesión guiada, Calendario, Progreso, Aprende, Perfil. |
+| `Shared` | `SessionActivityAttributes`, el tipo de la Live Activity que comparten la app y la extensión. |
+| `Widgets/Sources` | Extensión de widgets: Live Activity del temporizador (pantalla bloqueada y Dynamic Island). |
 | `App/Resources/Content` | `brand.json`, `products.json`, `tutorial.json`: lo que Masderm puede cambiar sin tocar código. |
 | `preview/` | Vista previa interactiva en HTML para enseñar la app sin Xcode. |
 
@@ -44,7 +47,7 @@ cd MasdermKit && swift test
 | 1 | Esqueleto, BrandTheme, pestañas y DeviceKnowledge con tests | Hecho |
 | 2 | Onboarding y cuestionario de contraindicaciones | Hecho (falta Face ID y permisos) |
 | 3 | PlanEngine, plantillas y calendario | Hecho |
-| 4 | Sesión guiada, notificaciones y Live Activity | Temporizador y pantalla hechos; faltan notificaciones y Live Activity |
+| 4 | Sesión guiada, notificaciones y Live Activity | Hecho (pendiente de probar en un iPhone real) |
 | 5 | Registro postsesión, historial, diario de piel, batería e inventario | Hecho salvo inventario |
 | 6 | Tutorial navegable completo | Estructura, vídeos, FAQ y búsqueda hechos; faltan ilustraciones |
 | 7 | Fotos de progreso y comparador | Pendiente (modelo de datos listo) |
@@ -59,6 +62,18 @@ cd MasdermKit && swift test
 - Contraindicación marcada: no se planifica ninguna sesión.
 - Intervención estética: sesiones bloqueadas 1 mes.
 - Un test exhaustivo prueba todas las combinaciones de hasta 5 funciones.
+
+## Notificaciones y Live Activity
+
+- **Recordatorios**: en Perfil › Recordatorios se activan y se elige la hora. Solo avisan los días que el plan
+  tiene una sesión pendiente, y se reprograman solos cuando cambia el plan o la app vuelve a primer plano.
+  Como mucho 48 pendientes (iOS admite 64 por app).
+- **Live Activity**: al pulsar «Empezar» aparece en la pantalla bloqueada y en la Dynamic Island la función,
+  el nivel y la cuenta atrás de 4 minutos; al acabar, el minuto que queda antes del apagado automático.
+  iOS cuenta los segundos solo, así que sigue bien aunque la app esté en segundo plano.
+- **Avisos durante la sesión**: notificaciones locales «urgentes» a los 2 minutos, al acabar cada función
+  (con qué botón pulsar) y si el aparato se apaga solo. Con la app abierta solo suenan.
+- En el modo demo del tutorial no se crea Live Activity ni se programan avisos.
 
 ## Datos pendientes
 

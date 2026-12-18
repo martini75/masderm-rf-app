@@ -9,6 +9,12 @@ struct MasdermRFApp: App {
     @Environment(\.scenePhase) private var scenePhase
     private let updates = UpdateCenter.shared
 
+    init() {
+        NotificationService.shared.activate()
+        // Si la app se cerró a la fuerza en mitad de una sesión, no dejar la Live Activity colgada.
+        Task { await SessionLiveActivity.endOrphans() }
+    }
+
     var body: some Scene {
         let brand = BrandTheme(config: updates.brand)
         WindowGroup {
@@ -54,6 +60,7 @@ struct MainTabView: View {
             Tab("Aprende", systemImage: "book") { LearnView() }
             Tab("Perfil", systemImage: "person") { ProfileView() }
         }
+        .background { ReminderSync() }
         .safeAreaInset(edge: .top, spacing: 0) {
             UpdateBanner(updates: updates)
                 .animation(.easeInOut, value: updates.showsReleaseBanner)

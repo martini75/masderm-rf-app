@@ -58,6 +58,21 @@ video{width:100%;aspect-ratio:16/9;background:var(--muted);display:block}
 input[type=text]{width:100%;font:16px inherit;padding:12px;border:0;background:var(--muted);margin-top:12px}
 .progress{height:3px;background:var(--line);margin:0 0 8px}.progress div{height:100%;background:var(--coral)}
 @media(prefers-reduced-motion:reduce){.flash{animation:none}#face .arrow{animation:none}}
+.lock{width:390px;max-width:100%;height:820px;border-radius:46px;border:10px solid #111;box-shadow:0 30px 60px rgba(0,0,0,.25);background:linear-gradient(160deg,#5b4140,#1d1a1a 70%);color:#fff;position:relative;overflow:hidden;padding:14px 14px 0}
+.island{margin:0 auto;width:126px;height:37px;background:#000;border-radius:20px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:13px;font-weight:600;transition:width .3s}
+.island.on{width:230px}.island .c{color:var(--coral)}.island .n{font-variant-numeric:tabular-nums}
+.lock .time{text-align:center;font-size:84px;font-weight:200;line-height:1;margin:46px 0 4px}
+.lock .date{text-align:center;font-size:17px;opacity:.85;margin-bottom:40px}
+.la{background:#fff;color:var(--ink);border-radius:22px;padding:16px}
+.la .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.la .k{font-size:11px;letter-spacing:1.5px;color:var(--ink2)}
+.la .f{font-size:30px;font-weight:300;letter-spacing:3px}
+.la .lv{white-space:nowrap;display:inline-block;font-size:12px;font-weight:500;background:var(--soft);color:#fff;border-radius:10px;padding:2px 8px;margin-left:8px;vertical-align:middle;letter-spacing:0}
+.la .cd{font-size:34px;font-weight:300;color:var(--coral);font-variant-numeric:tabular-nums;text-align:right}
+.la .bar{height:5px;background:#eee;border-radius:3px;margin:10px 0 8px}.la .bar div{height:100%;background:var(--coral);border-radius:3px}
+.notif{background:rgba(245,245,245,.92);color:var(--ink);border-radius:18px;padding:12px 14px;margin-top:10px;font-size:14px}
+.notif b{display:block;font-size:14px}.notif small{float:right;color:var(--ink2)}
+.lock .hint{position:absolute;bottom:28px;left:0;right:0;text-align:center;font-size:13px;opacity:.6;padding:0 30px}
 #face .arrow{animation:up 1.6s ease-in-out infinite alternate}@keyframes up{to{transform:translateY(-8px)}}
 </style>
 </head>
@@ -73,6 +88,14 @@ input[type=text]{width:100%;font:16px inherit;padding:12px;border:0;background:v
   <div class="status"><span id="clock">21:00</span><span>●●● ▮</span></div>
   <div class="screen" id="screen"></div>
   <nav class="tabs" id="tabs"></nav>
+</div>
+
+<div class="lock" aria-label="Pantalla bloqueada">
+  <div class="island" id="island"></div>
+  <div class="time" id="lockclock">21:00</div>
+  <div class="date">Pantalla bloqueada</div>
+  <div id="lock"></div>
+  <div class="hint" id="lockhint"></div>
 </div>
 
 <script>
@@ -132,7 +155,7 @@ function generate(t,start){
 }
 
 const S = {tab:'today',onb:0,name:'',goals:new Set(),contra:new Set(),tpl:'official',plan:null,month:0,sel:null,
-  player:null,speed:60,battery:120,logs:[]};
+  player:null,speed:60,battery:120,logs:[],reminders:true,notifs:[]};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -260,22 +283,56 @@ function learnV(){
 
 function profV(){
   return `<div class="st">Tú</div><div class="row"><span>Nombre</span><span>${esc(S.name)}</span></div><div class="row"><span>Objetivos</span><span class="sub">${[...S.goals].join(', ')}</span></div>
+   <div class="st">Recordatorios</div><label class="chk"><input type="checkbox" data-act="reminders" ${S.reminders?'checked':''}>Recordarme las sesiones a las 21:00</label>
+   <p class="sub">Solo los días que toca sesión según tu plan.</p>
    <div class="st">Tu aparato</div><div class="row"><span>Modelo</span><span>JC-F2610</span></div><div class="row"><span>Batería estimada</span><span>${Math.round(S.battery/120*100)} %</span></div>
    <button class="btn sec" data-act="charge">He cargado el aparato</button>
    <div class="st">Privacidad</div><p class="sub">Tus datos y fotos se quedan en tu iPhone. Sin analítica de terceros.</p>
    <button class="btn sec" data-act="reset">Empezar de nuevo</button>${legal}`;
 }
 
+// Pantalla bloqueada: Live Activity, Dynamic Island y avisos (igual que SessionLiveActivityWidget.swift)
+function lockV(){
+  const p=S.player, isl=$('island'), lk=$('lock'), hint=$('lockhint');
+  const notifs=S.notifs.map(n=>`<div class="notif"><small>ahora</small><b>${n.t}</b>${n.b}</div>`).join('');
+  if(!p||p.phase==='feedback'){
+    isl.className='island'; isl.innerHTML='';
+    const s=S.plan&&S.plan.get(dayKey(today));
+    lk.innerHTML=(p?'<div class="notif"><b>Sesión terminada</b>Apaga el aparato y registra cómo ha ido en 15 segundos.</div>':'')+
+      (!p&&S.reminders&&s&&s.status!=='done'?`<div class="notif"><small>21:00</small><b>${s.recipe===C?'Hoy toca solo COOL':'Hoy toca la '+s.recipe.name}</b>${s.recipe===C?'4 minutos de frío para calmar y cerrar poros.':s.recipe.f.slice(0,-1).join(', ')+' y '+s.recipe.f.at(-1)+' · '+s.recipe.f.length*4+' min. Ten el aparato cargado y la cara limpia.'}</div>`:'');
+    hint.textContent=p?'':S.plan?(S.reminders?'Empieza la sesión para ver la Live Activity.':'Activa los recordatorios en Perfil y empieza la sesión para ver la Live Activity.'):'';
+    return;
+  }
+  const run=p.phase==='run', wait=p.phase==='wait', idx=run?p.i:p.i+1, f=p.recipe.f[idx];
+  const remain=run?240-p.t:wait?60-p.t:0, mm=Math.floor(Math.ceil(remain)/60), ss=String(Math.ceil(remain)%60).padStart(2,'0');
+  const cd=p.phase==='off'?'⏻':`${mm}:${ss}`;
+  const prev=p.recipe.f[p.i];
+  const instr=run?'Desliza despacio, hacia arriba y en círculos.':wait?(ORDER[ORDER.indexOf(prev)+1]===f?`Pulsa el botón para activar ${f}, que está parpadeando.`:`Pulsa el botón de encendido hasta que se ilumine ${f}.`):`El aparato se ha apagado solo. Enciéndelo y elige ${f}.`;
+  const bar=run?p.t/240:wait?1-p.t/60:0;
+  isl.className='island on'; isl.innerHTML=`<span class="c">${f}</span><span class="n">${cd}</span>`;
+  lk.innerHTML=`<div class="la"><div class="top"><div><div class="k">${p.recipe.name.toUpperCase()} · FUNCIÓN ${idx+1} DE ${p.recipe.f.length}</div>
+    <span class="f">${f}</span>${FN[f].g!=='cool'?'<span class="lv">Nivel 1</span>':''}</div>
+    <div><div class="cd">${cd}</div><div class="k" style="text-align:right">${run?'restante':wait?'para el apagado':'aparato apagado'}</div></div></div>
+    ${p.phase==='off'?'':`<div class="bar"><div style="width:${bar*100}%"></div></div>`}<div style="font-size:13px">${instr}</div></div>${notifs}`;
+  hint.textContent='La cuenta atrás sigue aquí aunque cierres la app. Te avisamos a los 2 minutos y cuando toca pulsar el botón.';
+}
+function notify(t,b){ S.notifs=[{t,b},...S.notifs].slice(0,2) }
+
 // Temporizador fiel al aparato (igual que SessionPlayer.swift)
 let last=performance.now();
 function tick(now){
   const dt=(now-last)/1000*S.speed; last=now; const p=S.player;
   if(p&&(p.phase==='run'||p.phase==='wait')){
-    p.t+=dt;
+    const before=p.t; p.t+=dt;
+    if(p.phase==='run'&&before<120&&p.t>=120) notify(`${p.recipe.f[p.i]}: mitad`,'Llevas 2 minutos. Quedan otros 2.');
+    if(p.phase==='run'&&p.t>=240&&p.i+1<p.recipe.f.length){ const a=p.recipe.f[p.i],n=p.recipe.f[p.i+1];
+      notify(`${a} terminada`, ORDER[ORDER.indexOf(a)+1]===n?`Pulsa el botón para activar ${n}, que está parpadeando.`:`Pulsa el botón de encendido hasta que se ilumine ${n}.`) }
+    if(p.phase==='wait'&&p.t>=60) notify('El aparato se ha apagado',`Ha pasado 1 minuto sin pulsar. Enciéndelo y elige ${p.recipe.f[p.i+1]} para seguir.`);
     if(p.phase==='run'&&p.t>=240){ if(p.i+1<p.recipe.f.length){p.phase='wait';p.t-=240} else {p.phase='feedback'} render() }
     else if(p.phase==='wait'&&p.t>=60){p.phase='off';render()}
     else if(S.player&&S.player.phase!=='feedback') { const sc=$('screen'),y=sc.scrollTop; sc.innerHTML=player(); sc.scrollTop=y }
   }
+  lockV();
   requestAnimationFrame(tick);
 }
 
@@ -287,9 +344,9 @@ document.addEventListener('click',e=>{
   else if(d.goal){ b.checked?S.goals.add(d.goal):S.goals.delete(d.goal) }
   else if(d.contra){ b.checked?S.contra.add(+d.contra):S.contra.delete(+d.contra) }
   else if(d.tpl) S.tpl=d.tpl;
-  else if(d.act==='start'){ const s=S.plan.get(dayKey(today)); const r=s?s.recipe:C; if(violations(r.f).length) return; S.player={recipe:r,i:0,t:0,phase:'run',comfort:4} }
-  else if(d.act==='press'){ S.player.i++; S.player.t=0; S.player.phase='run' }
-  else if(d.act==='close') S.player=null;
+  else if(d.act==='start'){ S.notifs=[]; const s=S.plan.get(dayKey(today)); const r=s?s.recipe:C; if(violations(r.f).length) return; S.player={recipe:r,i:0,t:0,phase:'run',comfort:4} }
+  else if(d.act==='press'){ S.notifs=[]; S.player.i++; S.player.t=0; S.player.phase='run' }
+  else if(d.act==='close'){ S.player=null; S.notifs=[] }
   else if(d.speed) S.speed=+d.speed;
   else if(d.comfort) S.player.comfort=+d.comfort;
   else if(d.act==='save'){ const r=S.player.recipe; S.logs.unshift({name:r.name,f:r.f}); S.battery=Math.max(0,S.battery-r.f.length*4);
@@ -297,6 +354,7 @@ document.addEventListener('click',e=>{
   else if(d.month) {S.month+=+d.month; S.sel=null}
   else if(d.day) S.sel=+d.day;
   else if(d.act==='charge') S.battery=120;
+  else if(d.act==='reminders') S.reminders=b.checked;
   else if(d.act==='reset'){ Object.assign(S,{onb:0,plan:null,name:'',goals:new Set(),contra:new Set(),logs:[],battery:120}) }
   else return;
   render();

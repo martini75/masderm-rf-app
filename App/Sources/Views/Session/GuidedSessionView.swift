@@ -27,12 +27,15 @@ struct GuidedSessionView: View {
     @State private var feedback = SessionFeedback(level: 1, comfort: 4)
     @State private var note = ""
     @State private var showHelp: DeviceFunction?
+    /// Live Activity y avisos con la app en segundo plano.
+    @State private var companion: SessionCompanion
     @State private var tutorial = ContentLoader.tutorial
 
     init(recipe: SessionRecipe, demo: Bool = false) {
         self.recipe = recipe
         self.demo = demo
         _player = State(initialValue: SessionPlayer(recipe: recipe))
+        _companion = State(initialValue: SessionCompanion(enabled: !demo))
     }
 
     private var speed: Double { demo ? 20 : 1 }
@@ -50,7 +53,7 @@ struct GuidedSessionView: View {
             .padding(20)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cerrar") { UIApplication.shared.isIdleTimerDisabled = false; dismiss() }
+                    Button("Cerrar") { UIApplication.shared.isIdleTimerDisabled = false; companion.close(); dismiss() }
                 }
                 if let f = player.currentBlock?.function {
                     ToolbarItem(placement: .primaryAction) {
@@ -62,6 +65,7 @@ struct GuidedSessionView: View {
             .sheet(item: $showHelp) { f in NavigationStack { FunctionDetailView(function: f) } }
             .sensoryFeedback(.impact(weight: .medium), trigger: hapticTick)
         }
+        .onDisappear { companion.close() }
     }
 
     // MARK: Checklist
@@ -176,6 +180,9 @@ struct GuidedSessionView: View {
     }
 
     private func handle(_ events: [PlayerEvent]) {
+        if !events.isEmpty {
+            companion.playerChanged(player, origin: startedAt, now: now(.now), speed: speed)
+        }
         for e in events {
             lastEvent = e
             hapticTick += 1
