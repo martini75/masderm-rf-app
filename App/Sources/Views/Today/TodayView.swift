@@ -7,6 +7,7 @@ import SessionPlayer
 
 struct TodayView: View {
     @Environment(\.brand) private var brand
+    @Environment(\.modelContext) private var context
     @Query private var profiles: [UserProfile]
     @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
     @Query private var devices: [DeviceRecord]
@@ -72,8 +73,19 @@ struct TodayView: View {
                 Button("Empezar sesión") { sessionToPlay = s.recipe }
                     .buttonStyle(.brandPrimary)
                     .accessibilityIdentifier("today.start")
+                if s.recipe.isFullSession {
+                    Button("Hoy no puedo") { skipToday() }
+                        .buttonStyle(.brandSecondary)
+                        .accessibilityIdentifier("today.skip")
+                }
             } else {
-                Text("Hoy descansas").font(brand.font(.title2, weight: .semibold))
+                if todaySession?.status == .skipped {
+                    Text("Sesión aplazada").font(brand.font(.title2, weight: .semibold))
+                    Text("La hemos movido al próximo día que toca. Puedes verlo en el calendario.")
+                        .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
+                } else {
+                    Text("Hoy descansas").font(brand.font(.title2, weight: .semibold))
+                }
                 Text("Si quieres, puedes hacer 4 minutos de COOL.").font(brand.font(.callout))
                 Button("Hacer COOL") { sessionToPlay = .coolOnly }
                     .buttonStyle(.brandSecondary)
@@ -97,9 +109,32 @@ struct TodayView: View {
                     .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
             }
             Spacer()
+            if devices.first != nil {
+                Button("Cargado") { markCharged() }
+                    .font(brand.font(.footnote, weight: .semibold))
+                    .foregroundStyle(brand.coral)
+                    .accessibilityLabel("He cargado el aparato")
+                    .accessibilityIdentifier("today.charged")
+            }
         }
         .padding(16)
         .background(brand.surfaceMuted)
+    }
+
+    /// El aparato no avisa de la carga: la usuaria lo marca aquí y la estimación vuelve al 100 %.
+    private func markCharged() {
+        guard let d = devices.first else { return }
+        d.usedSecondsSinceCharge = 0
+        d.lastChargeAt = .now
+        context.insert(ChargeEvent())
+        try? context.save()
+    }
+
+    /// Igual que «No puedo esa noche» del calendario: la sesión se corre al siguiente hueco válido.
+    private func skipToday() {
+        guard let stored = plans.first, let plan = stored.plan else { return }
+        stored.plan = PlanEngine.skip(today, in: plan, eligibility: profile?.eligibility ?? .init())
+        try? context.save()
     }
 
     private var upcoming: some View {

@@ -19,7 +19,6 @@ struct GuidedSessionView: View {
 
     enum Stage { case checklist, playing, feedback }
     @State private var stage: Stage = .checklist
-    @State private var checks: [Bool] = [false, false, false, false]
     @State private var player: SessionPlayer
     @State private var startedAt = Date.now
     @State private var lastEvent: PlayerEvent?
@@ -81,20 +80,22 @@ struct GuidedSessionView: View {
         return VStack(alignment: .leading, spacing: 18) {
             SectionTitle(recipe.name)
             Text(recipe.functionsSummary).font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
-            ForEach(items.indices, id: \.self) { i in
-                Toggle(items[i], isOn: $checks[i]).font(brand.font(.body))
+            Text("Antes de empezar").font(brand.font(.headline, weight: .semibold))
+            ForEach(items, id: \.self) { item in
+                Label(item, systemImage: "checkmark.circle")
+                    .font(brand.font(.body))
+                    .foregroundStyle(brand.ink)
             }
             Spacer()
-            Text("Pulsa «Empezar» a la vez que enciendes el aparato.")
+            Text("Pulsa «Todo listo» a la vez que enciendes el aparato.")
                 .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
-            Button("Empezar") {
+            Button("Todo listo, empezar") {
                 startedAt = .now
                 UIApplication.shared.isIdleTimerDisabled = true
                 handle(player.start(at: 0))
                 stage = .playing
             }
             .buttonStyle(.brandPrimary)
-            .disabled(!checks.allSatisfy { $0 })
             .accessibilityIdentifier("session.start")
         }
     }
