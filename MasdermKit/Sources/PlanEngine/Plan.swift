@@ -10,7 +10,7 @@ public struct ScheduledSession: Hashable, Codable, Sendable, Identifiable {
     public var day: LocalDay
     public var recipe: SessionRecipe
     public var status: SessionStatus
-    /// Marcado como borrador mientras falte la asignación exacta por día del manual.
+    /// Marcado como borrador si el calendario usado no está confirmado (`OfficialCalendar.isDraft`).
     public var isDraft: Bool
 
     public init(day: LocalDay, recipe: SessionRecipe, status: SessionStatus = .planned, isDraft: Bool = false) {

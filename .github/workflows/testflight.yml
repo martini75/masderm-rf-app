@@ -22,6 +22,11 @@ on:
       - ".github/workflows/ios-build.yml"
       - ".github/workflows/publicar-contenido.yml"
   workflow_dispatch:
+    inputs:
+      solo_estado:
+        description: "Solo mirar el estado de las builds en TestFlight (no compila ni sube)"
+        type: boolean
+        default: false
 
 # Si llegan dos pushes seguidos, la subida en curso termina y la siguiente espera su turno.
 concurrency:
@@ -30,7 +35,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-15
+    runs-on: ${{ inputs.solo_estado && 'ubuntu-latest' || 'macos-15' }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     timeout-minutes: 60
@@ -48,26 +53,35 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Validar los secretos contra App Store Connect
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
+          python3 ci/check_asc_secrets.py com.sharifjano.masdermrf
+
       - name: Leer la versión
         id: version
         run: echo "version=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"(.*)".*/\1/')" >> "$GITHUB_OUTPUT"
 
       - uses: maxim-lobanov/setup-xcode@v1
+        if: ${{ !inputs.solo_estado }}
         with:
           xcode-version: latest-stable
 
       - name: Generar el proyecto
+        if: ${{ !inputs.solo_estado }}
         run: |
           brew install xcodegen
           xcodegen generate
 
       - name: Preparar la clave de App Store Connect
+        if: ${{ !inputs.solo_estado }}
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
           echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
           echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
 
       - name: Archivar
+        if: ${{ !inputs.solo_estado }}
         run: |
           xcodebuild archive \
             -project MasdermRF.xcodeproj \
@@ -84,6 +98,7 @@ jobs:
             CURRENT_PROJECT_VERSION="${{ github.run_number }}"
 
       - name: Exportar y subir a TestFlight
+        if: ${{ !inputs.solo_estado }}
         run: |
           sed "s/__TEAM_ID__/$APPLE_TEAM_ID/" ci/ExportOptions-TestFlight.plist > "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \
@@ -103,6 +118,7 @@ jobs:
   # Corre en Linux para no gastar minutos de Mac mientras se espera.
   publicar:
     needs: testflight
+    if: ${{ !inputs.solo_estado }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

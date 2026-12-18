@@ -89,7 +89,10 @@ struct PlanDetailView: View {
                 Text("\(r.name): \(r.blocks.map(\.function.displayName).joined(separator: " + "))")
                     .font(brand.font(.callout, weight: .semibold))
             }
-            if template.rotation.count > 1 {
+            if template.id == .official {
+                Text("Semanas 1 y 3: Sesión A lunes, miércoles y viernes. Semanas 2 y 4: Sesión B esos mismos días.")
+                    .font(brand.font(.callout))
+            } else if template.rotation.count > 1 {
                 Text("Se alternan en noches alternas.").font(brand.font(.callout))
             }
             if !days.isEmpty, template.id != .official {
