@@ -52,7 +52,7 @@ final class SessionLiveActivity {
     private func staleDate(for state: LiveSessionState) -> Date? {
         switch state.stage {
         case .running, .awaitingButton: state.countdownEnd
-        case .deviceOff, .finished: nil
+        case .deviceOff, .paused, .finished: nil
         }
     }
 }

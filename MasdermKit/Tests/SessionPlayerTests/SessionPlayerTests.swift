@@ -41,6 +41,34 @@ struct SessionPlayerTests {
         #expect(p.phase == .finished)
     }
 
+    @Test func pausaYSigueContandoSoloLoQueFaltaba() {
+        var p = SessionPlayer(recipe: .officialA)
+        _ = p.start(at: 0)
+        _ = p.update(now: 150) // pasado el pitido
+        #expect(p.pause(at: 150) == [.paused(.rf)])
+        #expect(p.phase == .paused(index: 0, elapsed: 150))
+        // En pausa el tiempo no corre ni se apaga nada.
+        #expect(p.update(now: 2000).isEmpty)
+        #expect(p.remaining(now: 2000) == 90)
+        #expect(p.currentBlock?.function == .rf)
+        #expect(p.upcomingAlerts(after: 2000).isEmpty)
+        #expect(p.liveState(origin: .now)?.stage == .paused)
+        #expect(p.resume(at: 2000) == [.resumed(.rf, index: 0)])
+        #expect(p.remaining(now: 2000) == 90)
+        // El pitido de la mitad ya sonó antes de la pausa: no se repite.
+        #expect(p.update(now: 2089).isEmpty)
+        #expect(p.update(now: 2090) == [.functionFinished(.rf, next: .eye)])
+    }
+
+    @Test func soloSePausaUnaFuncionEnMarcha() {
+        var p = SessionPlayer(recipe: .officialA)
+        #expect(p.pause(at: 0).isEmpty)
+        _ = p.start(at: 0)
+        _ = p.update(now: 240)
+        #expect(p.pause(at: 245).isEmpty, "esperando el botón no hay nada que pausar")
+        #expect(p.resume(at: 250).isEmpty)
+    }
+
     @Test func instruccionesDelBoton() {
         #expect(SessionPlayer.buttonInstruction(after: .rf, next: .eye).contains("parpadeando"))
         #expect(SessionPlayer.buttonInstruction(after: .rf, next: .rf).contains("hasta que se ilumine RF"))

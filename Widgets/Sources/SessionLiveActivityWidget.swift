@@ -85,7 +85,7 @@ struct LiveView {
         case .awaitingButton: return "\(state.function.displayName) ha terminado. Pulsa el botón del aparato y abre la app."
         case .deviceOff: return "El aparato se ha apagado solo. Enciéndelo y abre la app para seguir."
         case .finished: return "Sesión terminada. Abre la app para registrar cómo ha ido."
-        case .running: return state.instruction
+        case .running, .paused: return state.instruction
         }
     }
 
@@ -94,6 +94,7 @@ struct LiveView {
         case .running: "restante"
         case .awaitingButton: "para el apagado"
         case .deviceOff: "aparato apagado"
+        case .paused: "en pausa"
         case .finished: "terminada"
         }
     }
@@ -103,6 +104,7 @@ struct LiveView {
         case .running: "waveform"
         case .awaitingButton: "hand.tap"
         case .deviceOff: "power"
+        case .paused: "pause.fill"
         case .finished: "checkmark"
         }
     }
