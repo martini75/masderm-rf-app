@@ -59,6 +59,8 @@ public struct Product: Codable, Sendable, Hashable, Identifiable {
     public var name: String
     public var subtitle: String
     public var url: URL?
+    /// Foto del producto (la misma de la tienda). nil = icono genérico.
+    public var imageURL: URL?
     /// Consumo estimado por sesión en ml. nil hasta tener el dato real.
     public var mlPerSession: Double?
     public var sizeML: Double?

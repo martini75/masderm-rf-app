@@ -89,8 +89,7 @@ struct TutorialSectionView: View {
                 case "products":
                     ForEach(ContentLoader.products) { p in
                         VStack(alignment: .leading) {
-                            Rectangle().fill(brand.surfaceMuted).frame(height: 120)
-                                .overlay(Image(systemName: "drop").font(.largeTitle).foregroundStyle(brand.coral))
+                            ProductImage(product: p).frame(height: 160)
                             Text(p.name).font(brand.font(.headline, weight: .semibold))
                             Text(p.subtitle).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
                             BuyLink(product: p)
@@ -280,5 +279,27 @@ struct BuyLink: View {
             }
             .padding(.top, 2)
         }
+    }
+}
+
+/// Foto del producto descargada de la tienda; mientras carga o si no hay red, el icono de siempre.
+struct ProductImage: View {
+    @Environment(\.brand) private var brand
+    let product: Product
+
+    var body: some View {
+        Rectangle().fill(.white)
+            .overlay {
+                AsyncImage(url: product.imageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit().padding(8)
+                    } else {
+                        Image(systemName: "drop").font(.largeTitle).foregroundStyle(brand.coral)
+                    }
+                }
+            }
+            .background(brand.surfaceMuted)
+            .clipped()
+            .accessibilityLabel(product.name)
     }
 }
