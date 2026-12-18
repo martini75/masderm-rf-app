@@ -1,0 +1,6 @@
+[
+  { "id": "rf-cleanmas", "name": "RF Cleanmas", "subtitle": "Limpiador para la función CLEAN", "url": null, "mlPerSession": null, "sizeML": null },
+  { "id": "rf-facial-cream", "name": "RF Facial Cream", "subtitle": "Para IMPORT, RF, EMS y JAW", "url": null, "mlPerSession": null, "sizeML": null },
+  { "id": "rf-eyemas", "name": "RF Eyemas", "subtitle": "Contorno de ojos para la función EYE", "url": null, "mlPerSession": null, "sizeML": null },
+  { "id": "serum-trifasico", "name": "Sérum Trifásico", "subtitle": "Opcional con COOL", "url": null, "mlPerSession": null, "sizeML": null }
+]

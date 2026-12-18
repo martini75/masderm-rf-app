@@ -1,0 +1,151 @@
+{
+  "version": 2,
+  "source": "Manual oficial RF Face Device Plus (JC-F2610) y centro de ayuda de Masderm",
+  "sections": [
+    { "id": "intro", "title": "Mira cómo se usa", "icon": "play.rectangle", "videoID": "118a7f363f104eeeb7ff734111d3ade9",
+      "body": "El vídeo oficial de Masderm con el uso completo del aparato." },
+    { "id": "know-your-device", "title": "Conoce tu aparato", "icon": "wand.and.rays", "videoID": "00be7c16f11b4b0fb0019a8f2734e672",
+      "body": "Toca cada parte para saber para qué sirve.",
+      "parts": [
+        { "id": "power", "name": "Botón de encendido / función", "text": "Mantén pulsado unos segundos para encender. Púlsalo para cambiar de función." },
+        { "id": "level", "name": "Botón de nivel", "text": "Cambia entre los 3 niveles. Mantenlo pulsado para activar o desactivar la vibración." },
+        { "id": "indicator", "name": "Indicador de potencia", "text": "Muestra la función y el nivel activos." },
+        { "id": "led", "name": "Luz LED roja", "text": "Se enciende en todas las funciones salvo COOL." },
+        { "id": "cold", "name": "Placa de frío", "text": "Enfría a 16 °C en la función COOL." },
+        { "id": "electrodes", "name": "Electrodos", "text": "Transmiten la radiofrecuencia y el EMS a la piel." },
+        { "id": "ion", "name": "Tira de detección de iones", "text": "Detecta el contacto con la piel." },
+        { "id": "head", "name": "Cabezal", "text": "Incluye una pieza accesoria para sujetar un disco de algodón en CLEAN." }
+      ] },
+    { "id": "first-steps", "title": "Primeros pasos", "icon": "bolt",
+      "steps": [
+        "Carga el aparato por USB-C unas 3 horas antes del primer uso.",
+        "No se puede usar mientras carga. Con la batería llena tienes unas 2 horas de uso.",
+        "Mantén pulsado el botón de encendido unos segundos. La primera vez arranca en CLEAN, nivel 1.",
+        "El aparato recuerda el último nivel usado. Empieza siempre por el nivel más bajo.",
+        "Mantén pulsado el botón de nivel para activar o desactivar la vibración."
+      ] },
+    { "id": "functions", "title": "Las 7 funciones", "icon": "square.grid.2x2" },
+    { "id": "how-to-session", "title": "Cómo hacer una sesión", "icon": "list.number", "videoID": "118a7f363f104eeeb7ff734111d3ade9",
+      "steps": [
+        "Enciende el aparato manteniendo pulsado el botón unos segundos.",
+        "Aplica producto suficiente en la zona.",
+        "Desliza el cabezal despacio, con movimientos ascendentes y circulares, sin detenerte en un punto y evitando la nuez.",
+        "Cada función dura 4 minutos. A los 2 minutos oirás un pitido.",
+        "Al acabar, la siguiente función parpadea: pulsa el botón para activarla. Si no lo pulsas, se apaga en 1 minuto.",
+        "Termina apagando o dejando que COOL se apague solo.",
+        "Limpia el cabezal con un paño húmedo y masajea el producto sobrante hasta que se absorba."
+      ] },
+    { "id": "products", "title": "Productos recomendados", "icon": "drop" },
+    { "id": "care", "title": "Limpieza y cuidado", "icon": "sparkles",
+      "steps": [
+        "Limpia con un algodón o una toalla ligeramente húmedos.",
+        "Nunca lo sumerjas ni lo laves con agua.",
+        "Nada de alcohol, abrasivos, alcalinos, disolventes ni quitaesmalte.",
+        "Guárdalo en su caja, lejos de la humedad, el calor y los niños."
+      ] },
+    { "id": "safety", "title": "Seguridad y contraindicaciones", "icon": "exclamationmark.shield",
+      "steps": [
+        "Máximo 20 minutos por sesión y 1 sesión al día.",
+        "Funciones con RF (CLEAN, IMPORT, RF, EYE): máximo 8 minutos por sesión.",
+        "EMS y JAW: máximo 8 minutos por sesión.",
+        "Todo lo que no es COOL, en noches alternas: unas 3 veces por semana.",
+        "COOL puede ser diario, máximo 4 minutos.",
+        "Tras bótox, hilos tensores u otra intervención estética, espera al menos 1 mes y consulta con tu especialista.",
+        "Nunca sobre heridas, implantes plásticos, boca, párpado superior, globo ocular, nuez ni ganglios linfáticos.",
+        "Usa protección solar a la mañana siguiente."
+      ] },
+    { "id": "faq", "title": "Preguntas frecuentes", "icon": "questionmark.circle" },
+    { "id": "real-experiences", "title": "Experiencias reales", "icon": "person.2" },
+    { "id": "contact", "title": "Contacto", "icon": "envelope",
+      "body": "Incidencias o reacciones: hello@masderm.com" }
+  ],
+  "faq": [
+    { "q": "¿Puedo usarlo a diario?", "a": "COOL sí, como máximo 4 minutos. El resto de funciones van en noches alternas, unas 3 veces por semana." },
+    { "q": "¿Puedo usar la misma función en lugar de combinar varias?", "a": "Sí, pero como máximo 2 veces seguidas, por ejemplo RF + RF = 8 minutos." },
+    { "q": "¿Puedo usarlo si me he hecho bótox, hilos tensores, etc.?", "a": "Espera al menos 1 mes antes de usar cualquier función y consulta con el especialista que te hizo la intervención." },
+    { "q": "¿Con qué productos debo usarlo?", "a": "RF Cleanmas con CLEAN, RF Eyemas con EYE y RF Facial Cream con IMPORT, RF, EMS y JAW. Con COOL, opcionalmente RF Eyemas o Sérum Trifásico." },
+    { "q": "¿Tengo que parar en algún momento?", "a": "Puedes hacer una pausa opcional cada 3 meses, coincidiendo con vacaciones (Navidad, Semana Santa y agosto). Las cremas se pueden seguir usando todo el año." }
+  ],
+  "movementsSource": "Guía de movimientos de Cristina (Marketing), diciembre de 2026",
+  "movements": {
+    "CLEAN": {
+      "movement": "Círculos pequeños y suaves.",
+      "steps": [
+        "Frente: pequeños círculos desde el centro hacia los laterales.",
+        "Mejillas: círculos desde la nariz hacia las sienes.",
+        "Barbilla: círculos suaves por toda la zona.",
+        "Mandíbula: círculos siguiendo su contorno."
+      ],
+      "note": "Utiliza el nivel más bajo. Si llevas maquillaje, coloca el disco de algodón en el cabezal con su accesorio y utiliza Cleanmas.",
+      "image": "movimiento-clean"
+    },
+    "IMPORT": {
+      "movement": "Ascendente y circular, lento y continuo.",
+      "steps": [
+        "Cuello: desde la base hacia la mandíbula, evitando la nuez de Adán.",
+        "Mandíbula: desde la barbilla hacia las orejas.",
+        "Mejillas: desde las aletas de la nariz hacia las sienes.",
+        "Frente: desde las cejas hacia el nacimiento del cabello."
+      ],
+      "note": "El objetivo es facilitar la penetración de los productos cosméticos.",
+      "image": "movimiento-import"
+    },
+    "RF": {
+      "movement": "Ascendente, circular y en zigzag en la frente.",
+      "steps": [
+        "Cuello: desde abajo hacia arriba, evitando la nuez.",
+        "Mandíbula: desde la barbilla hacia los pómulos.",
+        "Mejillas: círculos ascendentes hacia las sienes.",
+        "Pómulos: movimientos ascendentes y circulares.",
+        "Frente: movimientos en zigzag de un lado al otro, avanzando por la zona."
+      ],
+      "note": "Presta especial atención a los pómulos y las líneas de expresión.",
+      "image": "movimiento-rf"
+    },
+    "EYE": {
+      "movement": "Semicírculos suaves de un lado a otro.",
+      "steps": [
+        "Empieza por la zona inferior del ojo.",
+        "Desliza suavemente siguiendo el contorno de la ojera.",
+        "Haz semicírculos desde el lagrimal hacia el exterior.",
+        "Trabaja ambos ojos con movimientos lentos."
+      ],
+      "note": "No pases por el párpado superior ni el globo ocular, y no presiones sobre el ojo. Utiliza el contorno específico recomendado por Masderm.",
+      "image": "movimiento-eye"
+    },
+    "EMS": {
+      "movement": "Ascendente, siguiendo las líneas de lifting.",
+      "steps": [
+        "Cuello: desde abajo hacia arriba, sin pasar por la nuez.",
+        "Mandíbula: desde el mentón hacia el ángulo mandibular.",
+        "Mejillas: desde la mandíbula hacia los pómulos.",
+        "Frente: movimientos ascendentes."
+      ],
+      "note": "Haz pasadas lentas y continuas, sin ejercer demasiada presión.",
+      "image": "movimiento-ems"
+    },
+    "JAW": {
+      "movement": "Ascendente, desde el cuello hacia la mandíbula y los pómulos.",
+      "steps": [
+        "Papada: desliza desde la zona inferior del mentón hacia el borde mandibular.",
+        "Mandíbula: desde el centro de la barbilla hacia el ángulo de la mandíbula.",
+        "Laterales: continúa desde la mandíbula hacia los pómulos.",
+        "Cuello: movimientos ascendentes, evitando la nuez de Adán."
+      ],
+      "note": "Esta función es especialmente interesante para trabajar la definición del óvalo facial.",
+      "image": "movimiento-jaw"
+    },
+    "COOL": {
+      "movement": "Ascendente y circular, lento y continuo.",
+      "steps": [
+        "Frente: desde el centro hacia los laterales.",
+        "Mejillas: desde el centro hacia las sienes.",
+        "Mandíbula: desde la barbilla hacia las orejas.",
+        "Cuello: desde abajo hacia arriba, evitando la nuez.",
+        "Ojeras: movimientos suaves y semicirculares."
+      ],
+      "note": "Es ideal para terminar la sesión y proporcionar sensación de frescor y descongestión.",
+      "image": "movimiento-cool"
+    }
+  }
+}
