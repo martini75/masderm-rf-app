@@ -15,6 +15,14 @@ final class NotificationService: NSObject {
     /// Se llama al arrancar para controlar cómo se ven los avisos con la app abierta.
     func activate() {
         center.delegate = self
+        // Botones de la notificación de «empezar rutina»: posponer 30 min o 1 h.
+        let actions = ReminderSnooze.allCases.map {
+            UNNotificationAction(identifier: $0.actionID, title: $0.title, options: [],
+                                 icon: UNNotificationActionIcon(systemImageName: "clock.arrow.circlepath"))
+        }
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: ReminderSnooze.categoryID, actions: actions, intentIdentifiers: []),
+        ])
     }
 
     // MARK: Permiso
@@ -48,6 +56,7 @@ final class NotificationService: NSObject {
             content.body = r.body
             content.sound = .default
             content.threadIdentifier = "session-reminders"
+            content.categoryIdentifier = ReminderSnooze.categoryID
             var comps = calendar.dateComponents([.year, .month, .day], from: r.day.date(calendar: calendar))
             comps.hour = r.hour
             comps.minute = r.minute
@@ -77,6 +86,11 @@ final class NotificationService: NSObject {
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger))
         }
+    }
+
+    /// Quita los avisos pospuestos (la sesión ya se ha hecho o se ha saltado).
+    func cancelSnoozes() async {
+        await removePending(withPrefix: ReminderSnooze.idPrefix)
     }
 
     func cancelSessionAlerts() async {
@@ -114,5 +128,21 @@ extension NotificationService: UNUserNotificationCenterDelegate {
             return [.sound]
         }
         return [.banner, .list, .sound]
+    }
+
+    /// «Posponer 30 min» o «Posponer 1 h»: vuelve a avisar pasado ese tiempo con el mismo texto
+    /// y los mismos botones, así se puede posponer otra vez.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            didReceive response: UNNotificationResponse) async {
+        guard let snooze = ReminderSnooze(actionID: response.actionIdentifier) else { return }
+        let request = response.notification.request
+        let day = request.identifier
+            .replacingOccurrences(of: ReminderPlanner.idPrefix, with: "")
+            .replacingOccurrences(of: ReminderSnooze.idPrefix, with: "")
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
+        content.categoryIdentifier = ReminderSnooze.categoryID
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: snooze.seconds, repeats: false)
+        try? await center.add(UNNotificationRequest(identifier: ReminderSnooze.idPrefix + day,
+                                                    content: content, trigger: trigger))
     }
 }

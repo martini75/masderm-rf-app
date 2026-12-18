@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import Reminders
+import PlanEngine
 
 /// Vista invisible que mantiene los recordatorios al día.
 ///
@@ -35,5 +36,9 @@ struct ReminderSync: View {
         let preferences = profiles.first?.reminderPreferences ?? ReminderPreferences(enabled: false, hour: 21)
         let requests = ReminderPlanner.requests(for: plans.first?.plan, preferences: preferences, now: .now)
         await NotificationService.shared.replaceReminders(with: requests)
+        // Si la sesión de hoy ya no está pendiente, el aviso pospuesto sobra.
+        if plans.first?.plan?.session(on: LocalDay(.now))?.status != .planned || !preferences.enabled {
+            await NotificationService.shared.cancelSnoozes()
+        }
     }
 }
