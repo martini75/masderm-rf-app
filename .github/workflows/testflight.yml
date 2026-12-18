@@ -1,4 +1,8 @@
-# Sube la app a TestFlight. Se lanza a mano (pestaña Actions > Subir a TestFlight > Run workflow).
+# Sube la app a TestFlight. Se lanza SOLO en cada push a main que cambie la app (y también a mano:
+# pestaña Actions > Subir a TestFlight > Run workflow). Cuando Apple termina de procesarla, el job
+# «publicar» escribe release.json en la rama «actualizaciones» y las apps instaladas muestran la
+# banda «Hay una versión nueva». Los cambios solo de contenido (App/Resources/Content) no compilan:
+# llegan por aire con «Publicar contenido». Ver docs/ACTUALIZACIONES.md.
 # Necesita la cuenta de Apple Developer (de pago) y estos secretos del repositorio:
 #   APPLE_TEAM_ID          Team ID de 10 caracteres
 #   ASC_KEY_ID             Key ID de la clave de API de App Store Connect (rol Admin)
@@ -8,11 +12,27 @@
 name: Subir a TestFlight
 
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "App/Resources/Content/**"
+      - "docs/**"
+      - "preview/**"
+      - "**/*.md"
+      - ".github/workflows/ios-build.yml"
+      - ".github/workflows/publicar-contenido.yml"
   workflow_dispatch:
+
+# Si llegan dos pushes seguidos, la subida en curso termina y la siguiente espera su turno.
+concurrency:
+  group: testflight
+  cancel-in-progress: false
 
 jobs:
   testflight:
     runs-on: macos-15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     timeout-minutes: 60
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -27,6 +47,10 @@ jobs:
           done
 
       - uses: actions/checkout@v4
+
+      - name: Leer la versión
+        id: version
+        run: echo "version=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"(.*)".*/\1/')" >> "$GITHUB_OUTPUT"
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -74,3 +98,32 @@ jobs:
       - name: Borrar la clave
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
+
+  # Espera a que Apple procese la compilación y avisa a las apps instaladas (release.json).
+  # Corre en Linux para no gastar minutos de Mac mientras se espera.
+  publicar:
+    needs: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    concurrency:
+      group: rama-actualizaciones
+      cancel-in-progress: false
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Esperar a que Apple la procese
+        id: asc
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
+          python3 ci/asc_esperar_build.py com.sharifjano.masdermrf "${{ github.run_number }}"
+      - name: Avisar a las apps instaladas
+        run: |
+          python3 ci/feed.py release "$RUNNER_TEMP/feed" "${{ needs.testflight.outputs.version }}" \
+            "${{ github.run_number }}" "https://beta.itunes.apple.com/v1/app/${{ steps.asc.outputs.app_id }}"
+          ci/publicar_feed.sh "$RUNNER_TEMP/feed" "Compilación ${{ needs.testflight.outputs.version }} (${{ github.run_number }}) en TestFlight"

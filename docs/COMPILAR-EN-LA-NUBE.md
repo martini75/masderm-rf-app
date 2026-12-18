@@ -43,6 +43,8 @@ Pasos, todos desde el navegador:
    - `ASC_KEY_P8_BASE64`: el `.p8` en base64. En PowerShell:
      `[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKey_XXXX.p8"))`
 5. Actions > **Subir a TestFlight** > Run workflow. La firma la gestiona Apple en la nube con esa clave.
+   Desde que hay actualizaciones automáticas, además se lanza solo en cada push a `main` que cambie la app
+   (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
 
 El icono actual (`App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`) es provisional:
 cámbialo por uno definitivo de 1024×1024, sin transparencia.

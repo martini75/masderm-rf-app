@@ -17,6 +17,7 @@ open MasdermRF.xcodeproj
 Requisitos: Xcode 16 o posterior, iOS 18. Elige un simulador de iPhone y pulsa ⌘R.
 
 Sin Mac: GitHub Actions compila la app en la nube en cada push. Ver [docs/COMPILAR-EN-LA-NUBE.md](docs/COMPILAR-EN-LA-NUBE.md).
+Actualizaciones automáticas (contenido por aire, aviso de versión nueva y subida sola a TestFlight): [docs/ACTUALIZACIONES.md](docs/ACTUALIZACIONES.md).
 
 Tests del núcleo (también funcionan en Linux):
 
