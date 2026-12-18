@@ -22,6 +22,7 @@ struct OnboardingFlow: View {
     @State private var sensitive = false
     @State private var actives = false
     @State private var template: PlanTemplateID = .initiation
+    @State private var planDetail: PlanTemplate?
 
     private var contraindications: Set<Contraindication> { Set(answers.filter(\.value).map(\.key)) }
 
@@ -33,6 +34,8 @@ struct OnboardingFlow: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) { content }
                     .padding(20)
+                    .foregroundStyle(brand.ink)
+                    .tint(brand.coral)
             }
             VStack(spacing: 10) {
                 Button(step == .plan ? "Empezar" : "Continuar", action: next)
@@ -47,6 +50,7 @@ struct OnboardingFlow: View {
             .padding(20)
         }
         .background(brand.surface)
+        .environment(\.colorScheme, .light)
     }
 
     @ViewBuilder private var content: some View {
@@ -60,8 +64,10 @@ struct OnboardingFlow: View {
                 .frame(maxWidth: .infinity)
             Text("Tu RF Face Device Plus no registra nada. Esta app planifica tus sesiones, te guía en tiempo real y te enseña a usarlo bien.")
                 .font(brand.font(.body))
-            TextField("¿Cómo te llamas?", text: $name)
+            TextField("¿Cómo te llamas?", text: $name,
+                      prompt: Text("¿Cómo te llamas?").foregroundStyle(brand.inkSecondary))
                 .textContentType(.givenName)
+                .foregroundStyle(brand.ink)
                 .padding(12)
                 .background(brand.surfaceMuted)
             LegalNotice()
@@ -121,7 +127,7 @@ struct OnboardingFlow: View {
             SectionTitle("Tu plan")
             Text("Te recomendamos empezar por Iniciación: 2 semanas en nivel 1.").font(brand.font(.callout))
             ForEach(PlanTemplate.all) { t in
-                Button { template = t.id } label: {
+                Button { planDetail = t } label: {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(t.name).font(brand.font(.headline, weight: .semibold))
@@ -135,6 +141,16 @@ struct OnboardingFlow: View {
                     .background(template == t.id ? brand.coral.opacity(0.08) : brand.surfaceMuted)
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint("Muestra para qué sirve el plan y su rutina")
+            }
+            .sheet(item: $planDetail) { t in
+                NavigationStack {
+                    PlanDetailView(template: t) {
+                        template = t.id
+                        planDetail = nil
+                    }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { planDetail = nil } } }
+                }
             }
         }
     }

@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "SessionPlayer", targets: ["SessionPlayer"]),
         .library(name: "Brand", targets: ["Brand"]),
         .library(name: "Reminders", targets: ["Reminders"]),
+        .library(name: "Updates", targets: ["Updates"]),
     ],
     targets: [
         // Conocimiento del manual como datos estáticos (sin UI).
@@ -23,9 +24,12 @@ let package = Package(
         .target(name: "Brand"),
         // Qué recordatorios programar a partir del plan. Solo lee el plan, nunca lo cambia.
         .target(name: "Reminders", dependencies: ["PlanEngine", "DeviceKnowledge"]),
+        // Actualizaciones por aire: contenido descargado y aviso de compilación nueva. Sin UI.
+        .target(name: "Updates"),
 
         .testTarget(name: "DeviceKnowledgeTests", dependencies: ["DeviceKnowledge"]),
         .testTarget(name: "PlanEngineTests", dependencies: ["PlanEngine", "DeviceKnowledge"]),
+        .testTarget(name: "UpdatesTests", dependencies: ["Updates"]),
         .testTarget(name: "SessionPlayerTests", dependencies: ["SessionPlayer", "PlanEngine", "DeviceKnowledge"]),
         .testTarget(name: "RemindersTests", dependencies: ["Reminders", "PlanEngine", "DeviceKnowledge"]),
     ],

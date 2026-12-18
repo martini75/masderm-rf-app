@@ -44,6 +44,7 @@ struct ProfileView: View {
                     Link("Escribir a \(brand.config.supportEmail)", destination: URL(string: "mailto:\(brand.config.supportEmail)")!)
                     Link("Tienda \(brand.config.brandName)", destination: brand.config.shopURL)
                 }
+                VersionSection(updates: UpdateCenter.shared)
                 Section("Privacidad") {
                     Text("Tus datos y fotos se quedan en tu iPhone. Sin analítica de terceros.")
                     Button("Borrar todos mis datos", role: .destructive) { confirmDelete = true }

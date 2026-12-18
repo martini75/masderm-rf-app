@@ -47,7 +47,7 @@ struct SessionRuleTests {
 
     @Test func todasLasPlantillasSonValidas() {
         for t in PlanTemplate.all {
-            for r in t.rotation { #expect(RuleValidator.validate(r).isEmpty, "\(t.name): \(r.name)") }
+            for r in t.allRecipes { #expect(RuleValidator.validate(r).isEmpty, "\(t.name): \(r.name)") }
         }
     }
 
@@ -117,6 +117,59 @@ struct PlanEngineTests {
         let plan = PlanEngine.generate(PlanRequest(template: .initiation, start: lunes, level: 3))
         #expect(plan.sessions.flatMap(\.recipe.blocks).compactMap(\.level).allSatisfy { $0 == 1 })
         #expect(plan.end == lunes.adding(days: 13))
+    }
+
+    @Test func iniciacionSigueLasDosSemanasDeCristina() {
+        let plan = PlanEngine.generate(PlanRequest(template: .initiation, start: lunes))
+        let f = { (d: Int) in plan.session(on: lunes.adding(days: d))?.recipe.blocks.map(\.function) }
+        #expect(f(0) == [.clean, .cool])
+        #expect(f(1) == [.cool])
+        #expect(f(2) == [.importing, .cool])
+        #expect(f(3) == nil) // jueves: descanso
+        #expect(f(4) == [.rf, .cool])
+        #expect(f(5) == [.cool])
+        #expect(f(6) == nil) // domingo: descanso
+        #expect(f(7) == [.clean, .ems, .cool])
+        #expect(f(9) == [.importing, .rf, .cool])
+        #expect(f(11) == [.eye, .jaw, .cool])
+        #expect(plan.fullSessionCount == 6)
+    }
+
+    @Test func iniciacionEmpiezaElLunesSiguiente() {
+        let jueves = lunes.adding(days: 3)
+        let plan = PlanEngine.generate(PlanRequest(template: .initiation, start: jueves))
+        #expect(plan.session(on: jueves)?.recipe.id == "COOL")
+        #expect(plan.session(on: lunes.adding(days: 7))?.recipe.blocks.map(\.function) == [.clean, .cool])
+        #expect(plan.end == lunes.adding(days: 20))
+        #expect(plan.fullSessionCount == 6)
+    }
+
+    @Test func planesSemanalesLunesMiercolesYViernes() {
+        for id in [PlanTemplateID.antiWrinkle, .firmness, .ovalAndNeck, .eyeContour] {
+            let plan = PlanEngine.generate(PlanRequest(template: id, start: lunes, weekdays: [2, 4]))
+            for week in 0..<4 {
+                for d in 0..<7 {
+                    let s = plan.session(on: lunes.adding(days: week * 7 + d))
+                    if [0, 2, 4].contains(d) { #expect(s?.recipe.isFullSession == true, "\(id) día \(d)") }
+                    else { #expect(s?.recipe.id == "COOL", "\(id) día \(d)") }
+                }
+            }
+        }
+    }
+
+    @Test func antiarrugasNoSuperaLos8MinutosDeRadiofrecuencia() {
+        let t = PlanTemplate.template(.antiWrinkle)
+        for r in t.allRecipes { #expect(r.seconds(in: .radiofrequency) <= SafetyLimits.maxSeconds(for: .radiofrequency)) }
+        #expect(t.focus.map(\.function) == [.rf, .importing, .eye, .ems])
+    }
+
+    @Test func todosLosPlanesSonValidosEmpiecenElDiaQueEmpiecen() {
+        for t in PlanTemplate.all {
+            for d in 0..<7 {
+                let plan = PlanEngine.generate(PlanRequest(template: t.id, start: lunes.adding(days: d), weeks: 6, level: 3))
+                #expect(RuleValidator.validate(schedule: plan.sessions).isEmpty, "\(t.name) desde el día \(d)")
+            }
+        }
     }
 
     @Test func soloCoolNoTieneSesionesCompletas() {
