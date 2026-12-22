@@ -33,6 +33,8 @@ public struct LiveSessionState: Codable, Hashable, Sendable {
     public var halfway: Date?
     /// Texto corto de lo que hay que hacer ahora.
     public var instruction: String
+    /// Al acabar hay que apagar el aparato a mano (continuación de una función cortada).
+    public var turnOffAtEnd = false
 
     public init(stage: Stage, function: DeviceFunction, level: Int?, index: Int, total: Int,
                 countdownStart: Date, countdownEnd: Date, halfway: Date?, instruction: String) {
@@ -81,11 +83,15 @@ public extension SessionPlayer {
         switch phase {
         case .running(let i):
             let b = recipe.blocks[i]
-            return LiveSessionState(
+            var state = LiveSessionState(
                 stage: .running, function: b.function, level: b.level, index: i, total: total,
                 countdownStart: date(phaseStart), countdownEnd: date(phaseStart + function),
                 halfway: date(phaseStart + Double(DeviceSpec.halfwayBeepSeconds)),
-                instruction: "Desliza despacio, hacia arriba y en círculos.")
+                instruction: mustTurnOffAfterCurrentBlock
+                    ? "Apaga el aparato cuando la cuenta llegue a cero."
+                    : "Desliza despacio, hacia arriba y en círculos.")
+            state.turnOffAtEnd = mustTurnOffAfterCurrentBlock
+            return state
         case .awaitingButton(let i):
             let b = recipe.blocks[i]
             return LiveSessionState(
@@ -106,7 +112,9 @@ public extension SessionPlayer {
             return LiveSessionState(
                 stage: .paused, function: b.function, level: b.level, index: i, total: total,
                 countdownStart: t, countdownEnd: t, halfway: nil,
-                instruction: "En pausa. Siguiente: \(b.function.displayName). Abre la app para seguir.")
+                instruction: appliedSeconds(ofBlock: i, now: phaseStart) > 0
+                    ? "En pausa a mitad de \(b.function.displayName). Abre la app para seguir."
+                    : "En pausa. Siguiente: \(b.function.displayName). Abre la app para seguir.")
         case .finished:
             let last = recipe.blocks.count - 1
             let b = recipe.blocks[last]
@@ -131,7 +139,11 @@ public extension SessionPlayer {
             alerts.append(SessionAlert(kind: .halfway, at: phaseStart + Double(DeviceSpec.halfwayBeepSeconds),
                                        title: "\(f.displayName): mitad", body: "Llevas 2 minutos. Quedan otros 2."))
             let end = phaseStart + function
-            if i + 1 < recipe.blocks.count {
+            if i + 1 < recipe.blocks.count, mustTurnOffAfterCurrentBlock {
+                alerts.append(SessionAlert(kind: .functionFinished, at: end,
+                                           title: "\(f.displayName) completada: apaga el aparato",
+                                           body: "Con lo de antes ya suma 4 minutos. Abre la app para seguir con \(recipe.blocks[i + 1].function.displayName)."))
+            } else if i + 1 < recipe.blocks.count {
                 let next = recipe.blocks[i + 1].function
                 alerts.append(SessionAlert(kind: .functionFinished, at: end,
                                            title: "\(f.displayName) terminada",

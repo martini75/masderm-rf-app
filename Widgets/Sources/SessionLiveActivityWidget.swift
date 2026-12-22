@@ -82,6 +82,8 @@ struct LiveView {
     var instruction: String {
         if !isStale { return state.instruction }
         switch effectiveStage {
+        case .awaitingButton where state.turnOffAtEnd:
+            return "\(state.function.displayName) completada. Apaga el aparato y abre la app para seguir."
         case .awaitingButton: return "\(state.function.displayName) ha terminado. Pulsa el botón del aparato y abre la app."
         case .deviceOff: return "El aparato se ha apagado solo. Enciéndelo y abre la app para seguir."
         case .finished: return "Sesión terminada. Abre la app para registrar cómo ha ido."

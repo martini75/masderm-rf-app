@@ -63,6 +63,16 @@ cd MasdermKit && swift test
 - Intervención estética: sesiones bloqueadas 1 mes.
 - Un test exhaustivo prueba todas las combinaciones de hasta 5 funciones.
 
+## Sesiones interrumpidas
+
+- El aparato no se comunica con la app: si se apaga, se avisa con «El aparato se ha apagado» y el tiempo se para.
+- El progreso se guarda en cada paso (`SessionSnapshot`). «Cerrar» permite seguir más tarde la misma noche,
+  terminar ahí (queda como parcial) o borrarla si no se ha usado el aparato.
+- Al retomar una función solo corre lo que faltaba, así que nunca se pasan los 8 min de RF ni los 20 de sesión.
+- Lo aplicado cuenta para el descanso desde el primer momento. Una sesión parcial registrada cuenta como hecha
+  en el calendario y la racha; el historial muestra los minutos reales. Si no se retoma, se registra sola al pasar la noche.
+- «Ya la he hecho» apunta una sesión hecha sin el temporizador.
+
 ## Notificaciones y Live Activity
 
 - **Recordatorios**: en Perfil › Recordatorios se activan y se elige la hora. Solo avisan los días que el plan

@@ -10,15 +10,14 @@ struct GuidedSessionView: View {
     @Environment(\.brand) private var brand
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @Query private var devices: [DeviceRecord]
-    @Query private var profiles: [UserProfile]
-    @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
 
     let recipe: SessionRecipe
     /// Día del plan al que corresponde la sesión (puede ser anterior). nil si no es del plan.
     let planDay: LocalDay?
     /// Modo demo del tutorial: el tiempo va 20 veces más rápido y no se registra nada.
     var demo = false
+    /// Se ha pedido terminar una sesión guardada sin seguirla.
+    private var finishing = false
 
     enum Stage { case checklist, playing, feedback }
     @State private var stage: Stage = .checklist
@@ -29,6 +28,7 @@ struct GuidedSessionView: View {
     @State private var feedback = SessionFeedback(level: 1, comfort: 4)
     @State private var note = ""
     @State private var showHelp: DeviceFunction?
+    @State private var askClose = false
     /// Live Activity y avisos con la app en segundo plano.
     @State private var companion: SessionCompanion
     @State private var tutorial = ContentLoader.tutorial
@@ -39,6 +39,17 @@ struct GuidedSessionView: View {
         self.demo = demo
         _player = State(initialValue: SessionPlayer(recipe: recipe))
         _companion = State(initialValue: SessionCompanion(enabled: !demo))
+    }
+
+    /// Retoma una sesión guardada o, con `finishing`, pasa directamente a registrarla.
+    init(resuming snapshot: SessionSnapshot, finishing: Bool = false) {
+        recipe = snapshot.player.recipe
+        planDay = snapshot.planDay
+        self.finishing = finishing
+        _player = State(initialValue: snapshot.player)
+        _startedAt = State(initialValue: snapshot.startedAt)
+        _stage = State(initialValue: .playing)
+        _companion = State(initialValue: SessionCompanion(enabled: true))
     }
 
     private var speed: Double { demo ? 20 : 1 }
@@ -56,7 +67,16 @@ struct GuidedSessionView: View {
             .padding(20)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cerrar") { UIApplication.shared.isIdleTimerDisabled = false; companion.close(); dismiss() }
+                    Button("Cerrar") { closeTapped() }
+                        .accessibilityIdentifier("session.close")
+                        .confirmationDialog("¿Qué hacemos con esta sesión?", isPresented: $askClose, titleVisibility: .visible) {
+                            Button("Guardar y seguir más tarde") { keepForLater() }
+                            Button("Terminar aquí y registrarla") { finishHere() }
+                            Button("Borrarla, no he usado el aparato", role: .destructive) { discard() }
+                            Button("Volver a la sesión", role: .cancel) {}
+                        } message: {
+                            Text("Puedes retomarla esta misma noche. Lo que ya has hecho cuenta para el descanso.")
+                        }
                 }
                 if let f = player.currentBlock?.function {
                     ToolbarItem(placement: .primaryAction) {
@@ -68,7 +88,14 @@ struct GuidedSessionView: View {
             .sheet(item: $showHelp) { f in NavigationStack { FunctionDetailView(function: f) } }
             .sensoryFeedback(.impact(weight: .medium), trigger: hapticTick)
         }
-        .onDisappear { companion.close() }
+        .onAppear {
+            if !demo { SessionRecorder.isPlaying = true }
+            resumeSnapshot()
+        }
+        .onDisappear {
+            if !demo { SessionRecorder.isPlaying = false }
+            companion.close()
+        }
     }
 
     // MARK: Checklist
@@ -94,6 +121,8 @@ struct GuidedSessionView: View {
             Text("Pulsa «Todo listo» a la vez que enciendes el aparato.")
                 .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
             Button("Todo listo, empezar") {
+                // Si quedaba una sesión de otra noche sin registrar, se registra antes de empezar esta.
+                if !demo { SessionRecorder.closeExpired(in: context) }
                 startedAt = .now
                 UIApplication.shared.isIdleTimerDisabled = true
                 handle(player.start(at: 0))
@@ -167,14 +196,35 @@ struct GuidedSessionView: View {
             VStack(spacing: 8) {
                 Text("Sesión en pausa")
                     .font(brand.font(.headline, weight: .semibold))
-                Text("Apaga el aparato manteniendo pulsado el botón (si no, se apaga solo en 1 minuto). Cuando puedas seguir, enciéndelo, elige \(name) y pulsa «Seguir».")
+                Text(player.appliedSeconds(ofBlock: i, now: 0) > 0
+                     ? "Progreso guardado: te quedan \(timeString(player.remaining(now: 0))) de \(name). Si es la batería, cárgalo; no se puede usar mientras carga. Para seguir, enciéndelo, elige \(name) y pulsa «Seguir». El aparato volverá a contar 4 minutos: apágalo cuando la app te avise."
+                     : "Apaga el aparato manteniendo pulsado el botón. Cuando puedas seguir, enciéndelo, elige \(name) y pulsa «Seguir».")
                     .font(brand.font(.callout)).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Seguir") { handle(player.resume(at: now(.now))) }
                     .buttonStyle(.brandPrimary)
+                    .disabled(!SessionSnapshot(startedAt: startedAt, planDay: planDay, player: player).canResume(at: .now))
                     .accessibilityIdentifier("session.resume")
+                if !demo {
+                    Button("Terminar aquí y registrarla") { finishHere() }
+                        .buttonStyle(.brandSecondary)
+                        .accessibilityIdentifier("session.finish")
+                }
             }
         default:
+            if case .running = player.phase {
+                if player.mustTurnOffAfterCurrentBlock {
+                    Text("Apaga el aparato cuando la cuenta llegue a cero.")
+                        .font(brand.font(.callout, weight: .semibold)).multilineTextAlignment(.center)
+                }
+                Button {
+                    handle(player.interrupt(at: now(.now)))
+                } label: {
+                    Label("El aparato se ha apagado", systemImage: "power")
+                }
+                .buttonStyle(.brandSecondary)
+                .accessibilityIdentifier("session.deviceOff")
+            }
             if let f = player.currentBlock?.function {
                 MovementGuideCard(function: f, guide: tutorial?.movementGuide(for: f), compact: true)
             }
@@ -215,15 +265,13 @@ struct GuidedSessionView: View {
     private func handle(_ events: [PlayerEvent]) {
         if !events.isEmpty {
             companion.playerChanged(player, origin: startedAt, now: now(.now), speed: speed)
+            keepSnapshot()
         }
         for e in events {
             lastEvent = e
             hapticTick += 1
             if e == .sessionFinished {
-                UIApplication.shared.isIdleTimerDisabled = false
-                feedback.level = recipe.blocks.compactMap(\.level).first ?? 1
-                stage = demo ? .checklist : .feedback
-                if demo { dismiss() }
+                if demo { close() } else { showFeedback() }
             }
         }
     }
@@ -232,17 +280,14 @@ struct GuidedSessionView: View {
 
     private var feedbackForm: some View {
         Form {
-            Section("¿Cómo ha ido?") {
-                Stepper("Nivel usado: \(feedback.level)", value: $feedback.level, in: DeviceSpec.levels)
-                Picker("Sensación", selection: $feedback.comfort) {
-                    ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
+            if appliedSeconds < recipe.totalSeconds {
+                Section("Sesión parcial") {
+                    ForEach(Array(applied.enumerated()), id: \.offset) { _, block in
+                        LabeledContent(block.function.displayName, value: timeString(Double(block.seconds)))
+                    }
                 }
-                .pickerStyle(.segmented)
-                Toggle("Rojez", isOn: $feedback.redness)
-                Toggle("Calor", isOn: $feedback.heat)
-                Toggle("Picor", isOn: $feedback.itching)
-                TextField("Nota (opcional)", text: $note)
             }
+            FeedbackSection(feedback: $feedback, note: $note)
             Section {
                 Button("Guardar") { save() }.buttonStyle(.brandPrimary)
             } footer: {
@@ -251,33 +296,76 @@ struct GuidedSessionView: View {
         }
     }
 
-    private func save() {
-        let log = SessionLog(date: startedAt, recipe: recipe)
-        log.runs = recipe.blocks.map { FunctionRun(function: $0.function, level: $0.function.hasLevels ? feedback.level : nil, seconds: $0.seconds) }
-        log.comfort = feedback.comfort
-        log.redness = feedback.redness
-        log.heat = feedback.heat
-        log.itching = feedback.itching
-        log.note = note
-        context.insert(log)
+    /// Lo que se ha aplicado hasta ahora.
+    private var applied: [AppliedBlock] { player.appliedBlocks(now: now(.now)) }
+    private var appliedSeconds: Int { applied.reduce(0) { $0 + $1.seconds } }
 
-        if let device = devices.first {
-            device.usedSecondsSinceCharge += recipe.totalSeconds
-            for b in recipe.blocks where b.function.hasLevels { device.lastLevelByFunction[b.function.rawValue] = feedback.level }
+    private func save() {
+        SessionRecorder.record(recipe, blocks: applied, date: startedAt, planDay: planDay,
+                               feedback: feedback, note: note, in: context)
+        SessionRecorder.discard(in: context)
+        close()
+    }
+
+    // MARK: Cerrar sin perder el progreso
+
+    private func closeTapped() {
+        switch stage {
+        case .checklist: close()
+        case .playing: if demo { close() } else { askClose = true }
+        case .feedback: save()
         }
-        if let stored = plans.first, var plan = stored.plan {
-            // Cuenta la noche en que se empezó, aunque se guarde pasada la hora de corte.
-            let night = LocalDay.night(of: startedAt)
-            if let planDay {
-                plan = PlanEngine.complete(planDay, on: night, in: plan, eligibility: profiles.first?.eligibility ?? .init())
-            }
-            if feedback.hasIrritation {
-                plan = PlanEngine.pauseForIrritation(from: night.adding(days: 1), in: plan)
-            }
-            stored.plan = plan
-        }
-        try? context.save()
+    }
+
+    /// Guarda la sesión tal y como está para retomarla después.
+    private func keepForLater() {
+        handle(player.interrupt(at: now(.now)))
+        // Si justo ha acabado la última función, ya se está pidiendo el registro.
+        if stage == .playing { close() }
+    }
+
+    private func finishHere() {
+        player.finish(at: now(.now))
+        keepSnapshot()
+        companion.close()
+        showFeedback()
+    }
+
+    private func discard() {
+        SessionRecorder.discard(in: context)
+        close()
+    }
+
+    private func close() {
+        UIApplication.shared.isIdleTimerDisabled = false
+        companion.close()
         dismiss()
+    }
+
+    private func showFeedback() {
+        UIApplication.shared.isIdleTimerDisabled = false
+        feedback.level = recipe.usualLevel
+        stage = .feedback
+    }
+
+    private func keepSnapshot() {
+        guard !demo else { return }
+        SessionRecorder.keep(SessionSnapshot(startedAt: startedAt, planDay: planDay, player: player), in: context)
+    }
+
+    /// Vuelve a una sesión guardada: pone el reloj al día y sigue donde estaba.
+    private func resumeSnapshot() {
+        guard stage == .playing else { return }
+        UIApplication.shared.isIdleTimerDisabled = true
+        handle(player.update(now: now(.now)))
+        guard stage == .playing else { return }
+        if finishing {
+            finishHere()
+        } else if player.phase == .finished {
+            showFeedback()
+        } else {
+            companion.playerChanged(player, origin: startedAt, now: now(.now), speed: speed)
+        }
     }
 
     // MARK: Utilidades
@@ -300,6 +388,9 @@ struct GuidedSessionView: View {
 struct PlayableSession: Identifiable {
     let recipe: SessionRecipe
     var planDay: LocalDay?
+    /// Sesión guardada a medias que se retoma o, con `finishing`, se registra como está.
+    var snapshot: SessionSnapshot?
+    var finishing = false
     var id: String { "\(planDay?.ordinal ?? 0)-\(recipe.id)" }
 
     init(recipe: SessionRecipe, planDay: LocalDay? = nil) {
@@ -307,7 +398,23 @@ struct PlayableSession: Identifiable {
         self.planDay = planDay
     }
 
+    init(_ snapshot: SessionSnapshot, finishing: Bool = false) {
+        self.init(recipe: snapshot.player.recipe, planDay: snapshot.planDay)
+        self.snapshot = snapshot
+        self.finishing = finishing
+    }
+
     init(_ session: ScheduledSession) { self.init(recipe: session.recipe, planDay: session.day) }
+}
+
+extension GuidedSessionView {
+    init(_ session: PlayableSession) {
+        if let snapshot = session.snapshot {
+            self.init(resuming: snapshot, finishing: session.finishing)
+        } else {
+            self.init(recipe: session.recipe, planDay: session.planDay)
+        }
+    }
 }
 
 /// Guía de movimientos de una función: foto con las flechas, movimiento y zonas.

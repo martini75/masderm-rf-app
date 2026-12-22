@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import Brand
 import PlanEngine
+import SessionPlayer
 
 /// Vista mensual con código de color por tipo de día, racha y cumplimiento sin culpabilizar.
 struct PlanCalendarView: View {
@@ -10,7 +11,9 @@ struct PlanCalendarView: View {
     @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
     @Query private var profiles: [UserProfile]
     @Query private var logs: [SessionLog]
+    @Query private var openSessions: [OpenSession]
     @State private var sessionToPlay: PlayableSession?
+    @State private var sessionToLog: ScheduledSession?
     @State private var monthOffset = 0
     @State private var selected: LocalDay?
     @State private var showTemplates = false
@@ -63,8 +66,9 @@ struct PlanCalendarView: View {
             .navigationTitle("Calendario")
             .sheet(isPresented: $showTemplates) { templatePicker }
             .fullScreenCover(item: $sessionToPlay) { session in
-                GuidedSessionView(recipe: session.recipe, planDay: session.planDay)
+                GuidedSessionView(session)
             }
+            .sheet(item: $sessionToLog) { PastSessionForm(session: $0) }
         }
     }
 
@@ -182,13 +186,21 @@ struct PlanCalendarView: View {
 
     /// Recuperar una sesión que se quedó sin hacer, si las reglas del manual lo permiten esta noche.
     @ViewBuilder private func catchUp(_ s: ScheduledSession) -> some View {
-        if let rule = RuleValidator.blocksPerforming(s.recipe, on: .tonight, performed: logs.map(\.performed),
+        let open = openSessions.first?.snapshot
+        let performed = logs.map(\.performed) + (open.map { [$0.performed(at: .now)] } ?? [])
+        if open?.planDay == s.day {
+            Text("La tienes a medias. Puedes retomarla o registrarla en la pestaña Hoy.")
+                .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+        } else if let rule = RuleValidator.blocksPerforming(s.recipe, on: .tonight, performed: performed,
                                                      eligibility: profiles.first?.eligibility ?? .init()) {
             Text("Ahora no puedes recuperarla. \(rule.description)")
                 .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
         } else {
             Button("Hacer esta sesión ahora") { sessionToPlay = PlayableSession(s) }
                 .buttonStyle(.brandPrimary)
+        }
+        if open?.planDay != s.day {
+            Button("Ya la hice") { sessionToLog = s }.buttonStyle(.brandSecondary)
         }
     }
 
