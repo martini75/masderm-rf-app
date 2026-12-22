@@ -26,9 +26,12 @@ public struct ReminderRequest: Hashable, Sendable, Identifiable {
     public let title: String
     public let body: String
 
+    /// Día de calendario en que suena. Un aviso de madrugada (00:30) es de la noche que empezó el día anterior.
+    public var fireDay: LocalDay { hour < LocalDay.nightCutoffHour ? day.adding(days: 1) : day }
+
     /// Fecha local del aviso.
     public func fireDate(calendar: Calendar = .current) -> Date {
-        let start = day.date(calendar: calendar)
+        let start = fireDay.date(calendar: calendar)
         return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: start) ?? start
     }
 }
@@ -46,7 +49,7 @@ public enum ReminderPlanner {
     public static func requests(for plan: Plan?, preferences: ReminderPreferences,
                                 now: Date, calendar: Calendar = .current) -> [ReminderRequest] {
         guard preferences.enabled, let plan else { return [] }
-        let today = LocalDay(now, calendar: calendar)
+        let today = LocalDay.night(of: now, calendar: calendar)
         return plan.sessions
             .filter { $0.status == .planned && $0.day >= today }
             .sorted { $0.day < $1.day }

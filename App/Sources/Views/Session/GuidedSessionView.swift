@@ -11,9 +11,12 @@ struct GuidedSessionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query private var devices: [DeviceRecord]
+    @Query private var profiles: [UserProfile]
     @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
 
     let recipe: SessionRecipe
+    /// Día del plan al que corresponde la sesión (puede ser anterior). nil si no es del plan.
+    let planDay: LocalDay?
     /// Modo demo del tutorial: el tiempo va 20 veces más rápido y no se registra nada.
     var demo = false
 
@@ -30,8 +33,9 @@ struct GuidedSessionView: View {
     @State private var companion: SessionCompanion
     @State private var tutorial = ContentLoader.tutorial
 
-    init(recipe: SessionRecipe, demo: Bool = false) {
+    init(recipe: SessionRecipe, planDay: LocalDay? = nil, demo: Bool = false) {
         self.recipe = recipe
+        self.planDay = planDay
         self.demo = demo
         _player = State(initialValue: SessionPlayer(recipe: recipe))
         _companion = State(initialValue: SessionCompanion(enabled: !demo))
@@ -248,7 +252,7 @@ struct GuidedSessionView: View {
     }
 
     private func save() {
-        let log = SessionLog(recipe: recipe)
+        let log = SessionLog(date: startedAt, recipe: recipe)
         log.runs = recipe.blocks.map { FunctionRun(function: $0.function, level: $0.function.hasLevels ? feedback.level : nil, seconds: $0.seconds) }
         log.comfort = feedback.comfort
         log.redness = feedback.redness
@@ -262,10 +266,13 @@ struct GuidedSessionView: View {
             for b in recipe.blocks where b.function.hasLevels { device.lastLevelByFunction[b.function.rawValue] = feedback.level }
         }
         if let stored = plans.first, var plan = stored.plan {
-            let today = LocalDay(.now)
-            if let i = plan.sessions.firstIndex(where: { $0.day == today }) { plan.sessions[i].status = .done }
+            // Cuenta la noche en que se empezó, aunque se guarde pasada la hora de corte.
+            let night = LocalDay.night(of: startedAt)
+            if let planDay {
+                plan = PlanEngine.complete(planDay, on: night, in: plan, eligibility: profiles.first?.eligibility ?? .init())
+            }
             if feedback.hasIrritation {
-                plan = PlanEngine.pauseForIrritation(from: today.adding(days: 1), in: plan)
+                plan = PlanEngine.pauseForIrritation(from: night.adding(days: 1), in: plan)
             }
             stored.plan = plan
         }
@@ -287,6 +294,20 @@ struct GuidedSessionView: View {
         let total = Int(s.rounded(.up))
         return String(format: "%d:%02d", total / 60, total % 60)
     }
+}
+
+/// Sesión elegida para hacer ahora, con el día del plan al que corresponde.
+struct PlayableSession: Identifiable {
+    let recipe: SessionRecipe
+    var planDay: LocalDay?
+    var id: String { "\(planDay?.ordinal ?? 0)-\(recipe.id)" }
+
+    init(recipe: SessionRecipe, planDay: LocalDay? = nil) {
+        self.recipe = recipe
+        self.planDay = planDay
+    }
+
+    init(_ session: ScheduledSession) { self.init(recipe: session.recipe, planDay: session.day) }
 }
 
 /// Guía de movimientos de una función: foto con las flechas, movimiento y zonas.

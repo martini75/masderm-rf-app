@@ -12,15 +12,27 @@ struct TodayView: View {
     @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
     @Query private var devices: [DeviceRecord]
     @Query(sort: \SessionLog.date, order: .reverse) private var logs: [SessionLog]
-    @State private var sessionToPlay: SessionRecipe?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var sessionToPlay: PlayableSession?
 
     private var profile: UserProfile? { profiles.first }
     private var plan: Plan? { plans.first?.plan }
-    private var today: LocalDay { LocalDay(.now) }
+    private var today: LocalDay { .tonight }
     private var todaySession: ScheduledSession? { plan?.session(on: today) }
-    private var doneToday: Bool { logs.contains { Calendar.current.isDateInToday($0.date) } }
+    private var doneToday: Bool { performed.contains { $0.night == today } }
+    private var performed: [PerformedSession] { logs.map(\.performed) }
+    /// De madrugada `today` todavía es la noche de ayer.
+    private var isPastMidnight: Bool { today < LocalDay(.now) }
+    private var missed: [ScheduledSession] { plan.map { PlanEngine.missedSessions(in: $0, before: today) } ?? [] }
+
+    /// Regla del manual que impide hacer esta sesión ahora, contando lo que se ha hecho de verdad.
+    private func violation(_ recipe: SessionRecipe) -> RuleViolation? {
+        RuleValidator.blocksPerforming(recipe, on: today, performed: performed, eligibility: profile?.eligibility ?? .init())
+    }
 
     var body: some View {
+        // Al volver a la app se recalcula qué noche es.
+        let _ = scenePhase
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -33,6 +45,11 @@ struct TodayView: View {
 
                     SectionTitle("Hoy")
                     todayCard
+
+                    if !missed.isEmpty {
+                        SectionTitle("Sesiones anteriores")
+                        missedCard
+                    }
 
                     if let season = HolidayPause.season(for: today) {
                         notice(pauseText(season))
@@ -50,14 +67,18 @@ struct TodayView: View {
             }
             .navigationTitle(brand.config.brandName)
             .navigationBarTitleDisplayMode(.inline)
-            .fullScreenCover(item: $sessionToPlay) { recipe in
-                GuidedSessionView(recipe: recipe)
+            .fullScreenCover(item: $sessionToPlay) { session in
+                GuidedSessionView(recipe: session.recipe, planDay: session.planDay)
             }
         }
     }
 
     @ViewBuilder private var todayCard: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if isPastMidnight {
+                Text("Hasta las \(LocalDay.nightCutoffHour):00 sigue contando la noche del \(weekday(today)).")
+                    .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+            }
             if doneToday {
                 Label("Sesión de hoy hecha", systemImage: "checkmark.seal")
                     .font(brand.font(.headline, weight: .semibold))
@@ -70,8 +91,12 @@ struct TodayView: View {
                 }
                 Text(s.recipe.functionsSummary).font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
                 Text("\(s.recipe.totalSeconds / 60) minutos").font(brand.font(.footnote))
-                Button("Empezar sesión") { sessionToPlay = s.recipe }
+                if let rule = violation(s.recipe) {
+                    Text(rule.description).font(brand.font(.callout)).foregroundStyle(brand.coralDeep)
+                }
+                Button("Empezar sesión") { sessionToPlay = PlayableSession(s) }
                     .buttonStyle(.brandPrimary)
+                    .disabled(violation(s.recipe) != nil)
                     .accessibilityIdentifier("today.start")
                 if s.recipe.isFullSession {
                     Button("Hoy no puedo") { skipToday() }
@@ -87,7 +112,7 @@ struct TodayView: View {
                     Text("Hoy descansas").font(brand.font(.title2, weight: .semibold))
                 }
                 Text("Si quieres, puedes hacer 4 minutos de COOL.").font(brand.font(.callout))
-                Button("Hacer COOL") { sessionToPlay = .coolOnly }
+                Button("Hacer COOL") { sessionToPlay = PlayableSession(recipe: .coolOnly) }
                     .buttonStyle(.brandSecondary)
                     .disabled(profile?.eligibility.blocks(today) != nil)
             }
@@ -95,6 +120,43 @@ struct TodayView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(brand.surfaceMuted)
+    }
+
+    /// Sesiones de los últimos días que se quedaron sin hacer: se puede recuperar una esta noche.
+    private var missedCard: some View {
+        let rule = missed.first.flatMap { violation($0.recipe) }
+        return VStack(alignment: .leading, spacing: 12) {
+            if let rule {
+                Text("Ahora no puedes recuperar una sesión. \(rule.description)")
+                    .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
+            } else {
+                Text("Puedes hacer una ahora. Sustituye a lo que toca esta noche y mañana será solo COOL o descanso.")
+                    .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
+            }
+            ForEach(missed) { s in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(s.recipe.name).font(brand.font(.headline, weight: .semibold))
+                        Text(s.day.date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                            .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                    }
+                    Spacer()
+                    if rule == nil {
+                        Button("Hacer ahora") { sessionToPlay = PlayableSession(s) }
+                            .font(brand.font(.callout, weight: .semibold))
+                            .foregroundStyle(brand.coral)
+                            .accessibilityLabel("Hacer ahora la \(s.recipe.name) del \(weekday(s.day))")
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(brand.surfaceMuted)
+    }
+
+    private func weekday(_ day: LocalDay) -> String {
+        day.date().formatted(.dateTime.weekday(.wide))
     }
 
     private var batteryCard: some View {

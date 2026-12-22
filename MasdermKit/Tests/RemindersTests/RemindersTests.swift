@@ -58,6 +58,15 @@ struct RemindersTests {
         #expect(r.map(\.day) == [lunes.adding(days: 6)])
     }
 
+    @Test func avisoDeMadrugadaEsDeLaNocheAnterior() {
+        let p = plan([ScheduledSession(day: lunes, recipe: .officialA)])
+        let martes = lunes.adding(days: 1)
+        let r = ReminderPlanner.requests(for: p, preferences: .init(enabled: true, hour: 0, minute: 30),
+                                         now: at(martes, 0, 10), calendar: madrid)
+        #expect(r.map(\.day) == [lunes])
+        #expect(r.first?.fireDate(calendar: madrid) == at(martes, 0, 30))
+    }
+
     @Test func respetaElLimiteDeNotificacionesDeIOS() {
         let sessions = (0..<200).map { ScheduledSession(day: lunes.adding(days: $0), recipe: .coolOnly) }
         let r = ReminderPlanner.requests(for: plan(sessions), preferences: .init(enabled: true, hour: 21),

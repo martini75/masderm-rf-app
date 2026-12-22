@@ -57,7 +57,7 @@ final class NotificationService: NSObject {
             content.sound = .default
             content.threadIdentifier = "session-reminders"
             content.categoryIdentifier = ReminderSnooze.categoryID
-            var comps = calendar.dateComponents([.year, .month, .day], from: r.day.date(calendar: calendar))
+            var comps = calendar.dateComponents([.year, .month, .day], from: r.fireDay.date(calendar: calendar))
             comps.hour = r.hour
             comps.minute = r.minute
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)

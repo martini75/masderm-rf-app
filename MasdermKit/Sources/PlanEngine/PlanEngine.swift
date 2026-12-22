@@ -169,11 +169,17 @@ public enum PlanEngine {
         let skipped = plan.sessions[i]
         plan.sessions[i].status = .skipped
         guard skipped.recipe.isFullSession else { return plan }
+        return shift(skipped, in: plan, eligibility: eligibility)
+    }
 
+    /// Coloca una sesión completa que ha perdido su día en el siguiente hueco y corre las demás.
+    static func shift(_ moved: ScheduledSession, in plan: Plan, eligibility: Eligibility) -> Plan {
+        var plan = plan
+        let day = moved.day
         let slots = plan.sessions.indices.filter {
             plan.sessions[$0].day > day && plan.sessions[$0].status == .planned && plan.sessions[$0].recipe.isFullSession
         }
-        var carry = skipped.recipe
+        var carry = moved.recipe
         for slot in slots {
             swap(&carry, &plan.sessions[slot].recipe)
         }
@@ -183,7 +189,7 @@ public enum PlanEngine {
             if eligibility.blocks(candidate) == nil,
                RuleValidator.canSchedule(carry, on: candidate, existing: plan.sessions).isEmpty {
                 plan.sessions.removeAll { $0.day == candidate }
-                plan.sessions.append(ScheduledSession(day: candidate, recipe: carry, isDraft: skipped.isDraft))
+                plan.sessions.append(ScheduledSession(day: candidate, recipe: carry, isDraft: moved.isDraft))
                 break
             }
             candidate = candidate.adding(days: 1)

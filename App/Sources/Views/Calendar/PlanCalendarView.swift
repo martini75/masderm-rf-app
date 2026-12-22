@@ -9,6 +9,8 @@ struct PlanCalendarView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
     @Query private var profiles: [UserProfile]
+    @Query private var logs: [SessionLog]
+    @State private var sessionToPlay: PlayableSession?
     @State private var monthOffset = 0
     @State private var selected: LocalDay?
     @State private var showTemplates = false
@@ -60,11 +62,14 @@ struct PlanCalendarView: View {
             }
             .navigationTitle("Calendario")
             .sheet(isPresented: $showTemplates) { templatePicker }
+            .fullScreenCover(item: $sessionToPlay) { session in
+                GuidedSessionView(recipe: session.recipe, planDay: session.planDay)
+            }
         }
     }
 
     private func stats(_ plan: Plan) -> some View {
-        let today = LocalDay(.now)
+        let today = LocalDay.tonight
         let past = plan.sessions.filter { $0.day < today && $0.recipe.isFullSession }
         let done = past.filter { $0.status == .done }.count
         let pct = past.isEmpty ? 100 : done * 100 / past.count
@@ -76,7 +81,7 @@ struct PlanCalendarView: View {
 
     private func streak(_ plan: Plan) -> Int {
         var count = 0
-        for s in plan.sessions.filter({ $0.recipe.isFullSession && $0.day < LocalDay(.now) }).reversed() {
+        for s in plan.sessions.filter({ $0.recipe.isFullSession && $0.day < LocalDay.tonight }).reversed() {
             if s.status == .done { count += 1 } else { break }
         }
         return count
@@ -128,7 +133,7 @@ struct PlanCalendarView: View {
     @ViewBuilder private func dayCell(_ day: LocalDay?) -> some View {
         if let day {
             let s = plan?.session(on: day)
-            let isToday = day == LocalDay(.now)
+            let isToday = day == LocalDay.tonight
             Button { selected = day } label: {
                 Text("\(Calendar.current.component(.day, from: day.date()))")
                     .font(brand.font(.callout, weight: isToday ? .bold : .regular))
@@ -164,14 +169,27 @@ struct PlanCalendarView: View {
             if let s = plan.session(on: day) {
                 Text(s.recipe.name).font(brand.font(.body, weight: .semibold))
                 Text(s.recipe.functionsSummary).font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
-                if s.status == .planned, day >= LocalDay(.now), s.recipe.isFullSession {
+                if s.status == .planned, day >= LocalDay.tonight, s.recipe.isFullSession {
                     Button("No puedo esa noche") { skip(day) }.buttonStyle(.brandSecondary)
                 }
+                if s.status == .planned, day < LocalDay.tonight, s.recipe.isFullSession { catchUp(s) }
             } else {
                 Text("Descanso").font(brand.font(.callout))
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(brand.surfaceMuted)
+    }
+
+    /// Recuperar una sesión que se quedó sin hacer, si las reglas del manual lo permiten esta noche.
+    @ViewBuilder private func catchUp(_ s: ScheduledSession) -> some View {
+        if let rule = RuleValidator.blocksPerforming(s.recipe, on: .tonight, performed: logs.map(\.performed),
+                                                     eligibility: profiles.first?.eligibility ?? .init()) {
+            Text("Ahora no puedes recuperarla. \(rule.description)")
+                .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+        } else {
+            Button("Hacer esta sesión ahora") { sessionToPlay = PlayableSession(s) }
+                .buttonStyle(.brandPrimary)
+        }
     }
 
     private func skip(_ day: LocalDay) {
@@ -185,7 +203,7 @@ struct PlanCalendarView: View {
         guard days != sessionDays, let profile = profiles.first else { return }
         profile.preferredWeekdays = days.sorted()
         if let stored = plans.first, let plan = stored.plan {
-            stored.plan = PlanEngine.changeWeekdays(days, in: plan, from: LocalDay(.now), eligibility: profile.eligibility)
+            stored.plan = PlanEngine.changeWeekdays(days, in: plan, from: .tonight, eligibility: profile.eligibility)
         }
         try? context.save()
     }
@@ -198,7 +216,7 @@ struct PlanCalendarView: View {
                         let profile = profiles.first
                         if t.id != .coolOnly { profile?.preferredWeekdays = days.sorted() }
                         let new = PlanEngine.generate(PlanRequest(
-                            template: t.id, start: LocalDay(.now),
+                            template: t.id, start: .tonight,
                             weekdays: profile.map { Set($0.preferredWeekdays) },
                             eligibility: profile?.eligibility ?? .init()))
                         context.insert(StoredPlan(plan: new))

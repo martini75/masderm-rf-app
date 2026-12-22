@@ -37,7 +37,7 @@ struct ReminderSync: View {
         let requests = ReminderPlanner.requests(for: plans.first?.plan, preferences: preferences, now: .now)
         await NotificationService.shared.replaceReminders(with: requests)
         // Si la sesión de hoy ya no está pendiente, el aviso pospuesto sobra.
-        if plans.first?.plan?.session(on: LocalDay(.now))?.status != .planned || !preferences.enabled {
+        if plans.first?.plan?.session(on: .tonight)?.status != .planned || !preferences.enabled {
             await NotificationService.shared.cancelSnoozes()
         }
     }
