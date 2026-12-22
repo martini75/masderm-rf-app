@@ -14,11 +14,20 @@ final class SessionFlowUITests: XCTestCase {
     private func completeOnboarding() {
         let name = app.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 60))
-        name.tap()
-        name.typeText("Prueba\n")
-        app.buttons["onboarding.next"].tap()
+        let next = app.buttons["onboarding.next"]
         let goal = app.switches["Firmeza"]
-        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        // En un simulador recién creado el primer uso del teclado muestra su presentación encima
+        // y se come el texto o el toque: se repite hasta pasar de pantalla.
+        for _ in 0..<4 where !goal.exists {
+            if !next.isEnabled {
+                name.tap()
+                name.typeText("Prueba\n")
+            }
+            next.tap()
+            _ = goal.waitForExistence(timeout: 5)
+        }
+        if !goal.exists { screenshot("fallo en la bienvenida") }
+        XCTAssertTrue(goal.exists)
         // El interruptor está en el borde derecho de la fila.
         goal.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         for _ in 0..<5 { app.buttons["onboarding.next"].tap() }

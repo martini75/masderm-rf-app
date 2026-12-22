@@ -127,14 +127,6 @@ jobs:
         if: always()
         run: xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/capturas || true
 
-      - name: Capturas en el registro (temporal)
-        if: always()
-        run: |
-          for f in build/capturas/*.png; do
-            sips -Z 1000 -s format jpeg -s formatOptions 45 "$f" --out /tmp/c.jpg >/dev/null
-            echo "CAP $(basename "$f")"; base64 -b 3000 -i /tmp/c.jpg | sed 's/^/CAPB /'
-          done
-
       - name: Subir capturas y registro
         if: always()
         uses: actions/upload-artifact@v4
