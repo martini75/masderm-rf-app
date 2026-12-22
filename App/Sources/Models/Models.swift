@@ -161,6 +161,11 @@ final class SessionLog {
 
     var totalSeconds: Int { runs.reduce(0) { $0 + $1.seconds } }
     var hasIrritation: Bool { redness || heat || itching }
+
+    /// La noche real en que se hizo, para las reglas de descanso.
+    var performed: PerformedSession {
+        PerformedSession(night: .night(of: date), isFullSession: runs.contains { $0.function != .cool })
+    }
 }
 
 @Model

@@ -87,7 +87,7 @@ struct ProgressScreen: View {
     /// Días que lleva con el plan actual. Cambiar de plan empieza la cuenta de nuevo.
     private func planProgress(_ plan: Plan) -> some View {
         let template = PlanTemplate.template(plan.templateID)
-        let today = LocalDay(.now)
+        let today = LocalDay.tonight
         let totalDays = plan.start.days(to: plan.end) + 1
         let day = min(max(plan.start.days(to: today) + 1, 0), totalDays)
         let done = plan.sessions.filter { $0.status == .done && $0.recipe.isFullSession }.count

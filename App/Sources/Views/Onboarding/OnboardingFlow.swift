@@ -189,7 +189,7 @@ struct OnboardingFlow: View {
         context.insert(DeviceRecord())
 
         let plan = PlanEngine.generate(PlanRequest(
-            template: template, start: LocalDay(.now),
+            template: template, start: .tonight,
             weekdays: Set(profile.preferredWeekdays), level: 1, eligibility: profile.eligibility))
         context.insert(StoredPlan(plan: plan))
         try? context.save()
