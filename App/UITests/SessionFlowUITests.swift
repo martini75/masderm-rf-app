@@ -13,7 +13,7 @@ final class SessionFlowUITests: XCTestCase {
 
     private func completeOnboarding() {
         let name = app.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        XCTAssertTrue(name.waitForExistence(timeout: 60))
         name.tap()
         name.typeText("Prueba\n")
         app.buttons["onboarding.next"].tap()

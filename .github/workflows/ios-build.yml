@@ -110,6 +110,8 @@ jobs:
           ios = sorted((k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k])),
                        key=lambda k: [int(n) for n in k.split('iOS-')[1].split('-')])
           print(next(x['udid'] for x in d[ios[-1]] if 'iPhone' in x['name']))")
+          # El primer arranque del simulador tarda: se espera antes de probar.
+          xcrun simctl bootstatus "$UDID" -b
           set -o pipefail
           xcodebuild test \
             -project MasdermRF.xcodeproj \
@@ -124,6 +126,14 @@ jobs:
       - name: Sacar las capturas
         if: always()
         run: xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/capturas || true
+
+      - name: Capturas en el registro (temporal)
+        if: always()
+        run: |
+          for f in build/capturas/*.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 45 "$f" --out /tmp/c.jpg >/dev/null
+            echo "CAP $(basename "$f")"; base64 -b 3000 -i /tmp/c.jpg | sed 's/^/CAPB /'
+          done
 
       - name: Subir capturas y registro
         if: always()
