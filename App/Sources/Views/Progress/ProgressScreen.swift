@@ -62,6 +62,9 @@ struct ProgressScreen: View {
                             }
                             Text(log.runs.map { "\($0.function.displayName)\($0.level.map { " N\($0)" } ?? "")" }.joined(separator: " · "))
                                 .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                            if log.isPartial {
+                                BrandTag("Parcial · \((log.totalSeconds + 30) / 60) de \(log.plannedSeconds / 60) min")
+                            }
                             if log.hasIrritation { BrandTag("Irritación") }
                         }
                         .padding(.vertical, 6)

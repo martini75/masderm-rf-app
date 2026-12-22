@@ -13,17 +13,26 @@ struct TodayView: View {
     @Query private var devices: [DeviceRecord]
     @Query(sort: \SessionLog.date, order: .reverse) private var logs: [SessionLog]
     @Environment(\.scenePhase) private var scenePhase
+    @Query private var openSessions: [OpenSession]
     @State private var sessionToPlay: PlayableSession?
+    @State private var sessionToLog: ScheduledSession?
 
     private var profile: UserProfile? { profiles.first }
     private var plan: Plan? { plans.first?.plan }
     private var today: LocalDay { .tonight }
     private var todaySession: ScheduledSession? { plan?.session(on: today) }
     private var doneToday: Bool { performed.contains { $0.night == today } }
-    private var performed: [PerformedSession] { logs.map(\.performed) }
+    /// Sesión empezada y sin registrar.
+    private var open: SessionSnapshot? { openSessions.first?.snapshot }
+    /// Lo registrado más lo que esté a medias: también cuenta para el descanso.
+    private var performed: [PerformedSession] {
+        logs.map(\.performed) + (open.map { [$0.performed(at: .now)] } ?? [])
+    }
     /// De madrugada `today` todavía es la noche de ayer.
     private var isPastMidnight: Bool { today < LocalDay(.now) }
-    private var missed: [ScheduledSession] { plan.map { PlanEngine.missedSessions(in: $0, before: today) } ?? [] }
+    private var missed: [ScheduledSession] {
+        (plan.map { PlanEngine.missedSessions(in: $0, before: today) } ?? []).filter { $0.day != open?.planDay }
+    }
 
     /// Regla del manual que impide hacer esta sesión ahora, contando lo que se ha hecho de verdad.
     private func violation(_ recipe: SessionRecipe) -> RuleViolation? {
@@ -44,7 +53,7 @@ struct TodayView: View {
                     }
 
                     SectionTitle("Hoy")
-                    todayCard
+                    if let open { openCard(open) } else { todayCard }
 
                     if !missed.isEmpty {
                         SectionTitle("Sesiones anteriores")
@@ -68,8 +77,9 @@ struct TodayView: View {
             .navigationTitle(brand.config.brandName)
             .navigationBarTitleDisplayMode(.inline)
             .fullScreenCover(item: $sessionToPlay) { session in
-                GuidedSessionView(recipe: session.recipe, planDay: session.planDay)
+                GuidedSessionView(session)
             }
+            .sheet(item: $sessionToLog) { PastSessionForm(session: $0) }
         }
     }
 
@@ -98,6 +108,9 @@ struct TodayView: View {
                     .buttonStyle(.brandPrimary)
                     .disabled(violation(s.recipe) != nil)
                     .accessibilityIdentifier("today.start")
+                Button("Ya la he hecho") { sessionToLog = s }
+                    .buttonStyle(.brandSecondary)
+                    .accessibilityIdentifier("today.alreadyDone")
                 if s.recipe.isFullSession {
                     Button("Hoy no puedo") { skipToday() }
                         .buttonStyle(.brandSecondary)
@@ -115,6 +128,33 @@ struct TodayView: View {
                 Button("Hacer COOL") { sessionToPlay = PlayableSession(recipe: .coolOnly) }
                     .buttonStyle(.brandSecondary)
                     .disabled(profile?.eligibility.blocks(today) != nil)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(brand.surfaceMuted)
+    }
+
+    /// Sesión a medias: se retoma donde se quedó o se registra con lo que se haya hecho.
+    private func openCard(_ open: SessionSnapshot) -> some View {
+        let recipe = open.player.recipe
+        let applied = open.appliedBlocks(at: .now)
+        let finished = open.updated(at: .now).player.phase == .finished
+        let minutes = (applied.reduce(0) { $0 + $1.seconds } + 30) / 60
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(finished ? "Falta registrar la sesión" : "Sesión a medias")
+                .font(brand.font(.title2, weight: .semibold))
+            Text("\(recipe.name): \(minutes) de \(recipe.totalSeconds / 60) minutos hechos.")
+                .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
+            if !finished, open.canResume(at: .now) {
+                Button("Seguir donde lo dejé") { sessionToPlay = PlayableSession(open) }
+                    .buttonStyle(.brandPrimary)
+                    .accessibilityIdentifier("today.resume")
+                Button("Terminar aquí y registrarla") { sessionToPlay = PlayableSession(open, finishing: true) }
+                    .buttonStyle(.brandSecondary)
+            } else {
+                Button("Registrarla") { sessionToPlay = PlayableSession(open, finishing: true) }
+                    .buttonStyle(.brandPrimary)
             }
         }
         .padding(16)
@@ -141,12 +181,16 @@ struct TodayView: View {
                             .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
                     }
                     Spacer()
-                    if rule == nil {
-                        Button("Hacer ahora") { sessionToPlay = PlayableSession(s) }
-                            .font(brand.font(.callout, weight: .semibold))
-                            .foregroundStyle(brand.coral)
-                            .accessibilityLabel("Hacer ahora la \(s.recipe.name) del \(weekday(s.day))")
+                    VStack(alignment: .trailing, spacing: 10) {
+                        if rule == nil {
+                            Button("Hacer ahora") { sessionToPlay = PlayableSession(s) }
+                                .accessibilityLabel("Hacer ahora la \(s.recipe.name) del \(weekday(s.day))")
+                        }
+                        Button("Ya la hice") { sessionToLog = s }
+                            .accessibilityLabel("Ya hice la \(s.recipe.name) del \(weekday(s.day))")
                     }
+                    .font(brand.font(.callout, weight: .semibold))
+                    .foregroundStyle(brand.coral)
                 }
             }
         }

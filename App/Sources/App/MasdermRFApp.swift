@@ -61,6 +61,7 @@ struct MainTabView: View {
             Tab("Perfil", systemImage: "person") { ProfileView() }
         }
         .background { ReminderSync() }
+        .background { OpenSessionSync() }
         .safeAreaInset(edge: .top, spacing: 0) {
             UpdateBanner(updates: updates)
                 .animation(.easeInOut, value: updates.showsReleaseBanner)

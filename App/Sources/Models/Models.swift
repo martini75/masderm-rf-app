@@ -3,6 +3,7 @@ import SwiftData
 import DeviceKnowledge
 import PlanEngine
 import Reminders
+import SessionPlayer
 
 // Modelo de datos mínimo del prompt maestro (sección 7).
 // Las 7 funciones y sus reglas NO son entidades: viven en DeviceKnowledge.
@@ -146,6 +147,8 @@ final class SessionLog {
     var heat: Bool
     var itching: Bool
     var note: String
+    /// Duración prevista. 0 en los registros anteriores a que se guardaran sesiones parciales.
+    var plannedSeconds: Int = 0
 
     init(date: Date = .now, recipe: SessionRecipe) {
         self.date = date
@@ -157,14 +160,31 @@ final class SessionLog {
         self.heat = false
         self.itching = false
         self.note = ""
+        self.plannedSeconds = recipe.totalSeconds
     }
 
     var totalSeconds: Int { runs.reduce(0) { $0 + $1.seconds } }
+    var isPartial: Bool { totalSeconds < plannedSeconds }
     var hasIrritation: Bool { redness || heat || itching }
 
     /// La noche real en que se hizo, para las reglas de descanso.
     var performed: PerformedSession {
         PerformedSession(night: .night(of: date), isFullSession: runs.contains { $0.function != .cool })
+    }
+}
+
+/// Sesión empezada y aún sin registrar (como mucho hay una). Permite retomarla o cerrarla como parcial.
+@Model
+final class OpenSession {
+    var data: Data
+
+    init(snapshot: SessionSnapshot) {
+        data = (try? JSONEncoder().encode(snapshot)) ?? Data()
+    }
+
+    var snapshot: SessionSnapshot? {
+        get { try? JSONDecoder().decode(SessionSnapshot.self, from: data) }
+        set { if let newValue, let d = try? JSONEncoder().encode(newValue) { data = d } }
     }
 }
 
@@ -241,5 +261,6 @@ enum AppSchema {
     static let models: [any PersistentModel.Type] = [
         UserProfile.self, DeviceRecord.self, StoredPlan.self, SessionLog.self, FunctionRun.self,
         SkinCheck.self, ProgressPhoto.self, ProductStock.self, ChargeEvent.self,
+        OpenSession.self,
     ]
 }
