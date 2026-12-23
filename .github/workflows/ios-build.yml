@@ -127,6 +127,23 @@ jobs:
         if: always()
         run: xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/capturas || true
 
+      - name: TEMPORAL capturas al registro
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, base64, subprocess, glob, os
+          m = json.load(open('build/capturas/manifest.json'))
+          for t in m:
+              for a in t['attachments']:
+                  n = a.get('suggestedHumanReadableName', a['exportedFileName'])
+                  if n[:2] not in ('p1','p2','p3','p4','t1','t2') and 'fallo' not in n: continue
+                  subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','55','-Z','1100','build/capturas/'+a['exportedFileName'],'--out','/tmp/x.jpg'],stdout=subprocess.DEVNULL)
+                  b = base64.b64encode(open('/tmp/x.jpg','rb').read()).decode()
+                  print('IMG-BEGIN', n.replace(' ','_'))
+                  for i in range(0,len(b),2000): print('IMG', b[i:i+2000])
+                  print('IMG-END')
+          PY
+
       - name: Subir capturas y registro
         if: always()
         uses: actions/upload-artifact@v4
