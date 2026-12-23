@@ -27,6 +27,11 @@ on:
         description: "Solo mirar el estado de las builds en TestFlight (no compila ni sube)"
         type: boolean
         default: false
+      mac:
+        description: "Mac de GitHub. Si macos-15 se queda en cola y se cancela, usar el Intel"
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
 
 # Si llegan dos pushes seguidos, la subida en curso termina y la siguiente espera su turno.
 concurrency:
@@ -35,7 +40,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: ${{ inputs.solo_estado && 'ubuntu-latest' || 'macos-15' }}
+    runs-on: ${{ inputs.solo_estado && 'ubuntu-latest' || inputs.mac || 'macos-15' }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     timeout-minutes: 60
