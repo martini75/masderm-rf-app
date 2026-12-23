@@ -91,4 +91,57 @@ final class SessionFlowUITests: XCTestCase {
         XCTAssertTrue(partial.waitForExistence(timeout: 5))
         screenshot("6 historial")
     }
+
+    /// Posponer desde el calendario mueve la sesión y se puede deshacer.
+    func testPosponerDesdeElCalendarioYDeshacer() {
+        completeOnboarding()
+        screenshot("p1 Hoy")
+        app.tabBars.buttons["Calendario"].tap()
+        let session = app.buttons["calendar.session"].firstMatch
+        if !session.waitForExistence(timeout: 5) { app.buttons["calendar.nextMonth"].tap() }
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        let label = session.label
+        session.tap()
+        let postpone = app.buttons["calendar.postpone"]
+        XCTAssertTrue(postpone.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !postpone.isHittable { app.swipeUp() }
+        postpone.tap()
+
+        let pick = app.buttons["postpone.pick"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        screenshot("p2 opciones")
+        pick.tap()
+        XCTAssertTrue(app.buttons["postpone.night"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["postpone.unavailable"].firstMatch.isEnabled)
+        screenshot("p3 elegir noche")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["postpone.tomorrow"].waitForExistence(timeout: 5))
+        app.buttons["postpone.tomorrow"].tap()
+
+        let undo = app.buttons["postpone.undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(identifier: "calendar.session").allElementsBoundByIndex.contains { $0.label == label })
+        for _ in 0..<4 where !undo.isHittable { app.swipeUp() }
+        screenshot("p4 pospuesta")
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(identifier: "calendar.session").allElementsBoundByIndex.contains { $0.label == label })
+    }
+
+    /// «Más tarde hoy» sin permiso de avisos lo dice en pantalla.
+    func testMasTardeHoySinPermisoLoDice() throws {
+        completeOnboarding()
+        let postpone = app.buttons["today.postpone"]
+        guard postpone.waitForExistence(timeout: 5) else { throw XCTSkip("Hoy no toca nada en el plan") }
+        for _ in 0..<4 where !postpone.isHittable { app.swipeUp() }
+        postpone.tap()
+        let later = app.buttons["postpone.later"]
+        if later.waitForExistence(timeout: 5) {
+            screenshot("t1 más tarde hoy")
+            later.tap()
+            dismissNotificationPrompt()
+        }
+        XCTAssertTrue(app.buttons["Abrir los ajustes"].waitForExistence(timeout: 10))
+        screenshot("t2 sin permiso")
+    }
 }

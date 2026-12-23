@@ -46,12 +46,13 @@ public enum ReminderPlanner {
 
     public static func id(for day: LocalDay) -> String { idPrefix + day.description }
 
+    /// - Parameter postponedNight: noche con un aviso «Más tarde hoy» pendiente; esa noche no suena el habitual.
     public static func requests(for plan: Plan?, preferences: ReminderPreferences,
-                                now: Date, calendar: Calendar = .current) -> [ReminderRequest] {
+                                now: Date, postponedNight: LocalDay? = nil, calendar: Calendar = .current) -> [ReminderRequest] {
         guard preferences.enabled, let plan else { return [] }
         let today = LocalDay.night(of: now, calendar: calendar)
         return plan.sessions
-            .filter { $0.status == .planned && $0.day >= today }
+            .filter { $0.status == .planned && $0.day >= today && $0.day != postponedNight }
             .sorted { $0.day < $1.day }
             .map { request(for: $0, preferences: preferences) }
             .filter { $0.fireDate(calendar: calendar) > now }
@@ -60,7 +61,14 @@ public enum ReminderPlanner {
     }
 
     static func request(for session: ScheduledSession, preferences: ReminderPreferences) -> ReminderRequest {
-        let recipe = session.recipe
+        let text = text(for: session.recipe)
+        return ReminderRequest(id: id(for: session.day), day: session.day,
+                               hour: preferences.hour, minute: preferences.minute,
+                               title: text.title, body: text.body)
+    }
+
+    /// Título y texto del aviso de una sesión.
+    public static func text(for recipe: SessionRecipe) -> (title: String, body: String) {
         let minutes = recipe.totalSeconds / 60
         let title: String
         let body: String
@@ -72,9 +80,7 @@ public enum ReminderPlanner {
             title = "Hoy toca solo COOL"
             body = "\(minutes) minutos de frío para calmar y cerrar poros."
         }
-        return ReminderRequest(id: id(for: session.day), day: session.day,
-                               hour: preferences.hour, minute: preferences.minute,
-                               title: title, body: body)
+        return (title, body)
     }
 
     /// "RF, EYE, EMS, JAW y COOL".
@@ -93,6 +99,8 @@ public enum ReminderSnooze: Int, CaseIterable, Sendable {
     public static let categoryID = "session-reminder"
     /// Prefijo propio para que reprogramar los recordatorios no borre un aviso pospuesto.
     public static let idPrefix = "session-snooze-"
+    /// Clave de `userInfo` con el momento en que sonará el aviso.
+    public static let fireDateKey = "fireDate"
 
     public var minutes: Int { rawValue }
     public var seconds: TimeInterval { TimeInterval(rawValue * 60) }

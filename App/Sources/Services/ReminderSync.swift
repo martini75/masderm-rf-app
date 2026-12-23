@@ -16,12 +16,13 @@ struct ReminderSync: View {
     private struct Key: Hashable {
         var planData: Data?
         var preferences: ReminderPreferences?
+        var later: Date?
         var active: Bool
     }
 
     private var key: Key {
         Key(planData: plans.first?.data, preferences: profiles.first?.reminderPreferences,
-            active: scenePhase == .active)
+            later: LaterReminder.shared.fireDate, active: scenePhase == .active)
     }
 
     var body: some View {
@@ -29,16 +30,25 @@ struct ReminderSync: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
             .task(id: key) { await sync() }
+            // Al desactivar los recordatorios se quita también el aviso pospuesto. Solo en ese momento:
+            // «Más tarde hoy» se puede pedir con los recordatorios desactivados.
+            .onChange(of: profiles.first?.remindersEnabled) { old, new in
+                if old == true, new == false { Task { await LaterReminder.shared.cancel() } }
+            }
     }
 
     private func sync() async {
         guard scenePhase == .active else { return }
         let preferences = profiles.first?.reminderPreferences ?? ReminderPreferences(enabled: false, hour: 21)
-        let requests = ReminderPlanner.requests(for: plans.first?.plan, preferences: preferences, now: .now)
-        await NotificationService.shared.replaceReminders(with: requests)
+        let later = LaterReminder.shared
         // Si la sesión de hoy ya no está pendiente, el aviso pospuesto sobra.
-        if plans.first?.plan?.session(on: .tonight)?.status != .planned || !preferences.enabled {
-            await NotificationService.shared.cancelSnoozes()
+        if plans.first?.plan?.session(on: .tonight)?.status != .planned {
+            await later.cancel()
+        } else {
+            await later.refresh()
         }
+        let requests = ReminderPlanner.requests(for: plans.first?.plan, preferences: preferences, now: .now,
+                                                postponedNight: later.fireDate == nil ? nil : .tonight)
+        await NotificationService.shared.replaceReminders(with: requests)
     }
 }

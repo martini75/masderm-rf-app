@@ -88,4 +88,32 @@ struct RemindersTests {
         // Con otro prefijo: reprogramar los recordatorios no borra el aviso pospuesto.
         #expect(!ReminderSnooze.id(for: lunes).hasPrefix(ReminderPlanner.idPrefix))
     }
+
+    // MARK: Más tarde hoy
+
+    @Test func masTardeHoyLlegaHastaLasCuatro() {
+        let martes = lunes.adding(days: 1)
+        let ahora = at(lunes, 21)
+        #expect(LaterTonight.date(hour: 23, minute: 15, now: ahora, calendar: madrid) == at(lunes, 23, 15))
+        #expect(LaterTonight.date(hour: 0, minute: 30, now: ahora, calendar: madrid) == at(martes, 0, 30))
+        #expect(LaterTonight.date(hour: 4, minute: 0, now: ahora, calendar: madrid) == nil)
+        #expect(LaterTonight.date(hour: 20, minute: 0, now: ahora, calendar: madrid) == nil)
+        // De madrugada sigue siendo la misma noche.
+        #expect(LaterTonight.date(hour: 1, minute: 0, now: at(martes, 0, 30), calendar: madrid) == at(martes, 1))
+        #expect(LaterTonight.date(hour: 21, minute: 0, now: at(martes, 0, 30), calendar: madrid) == nil)
+    }
+
+    @Test func masTardeHoyProponeUnaHoraDespues() {
+        let martes = lunes.adding(days: 1)
+        #expect(LaterTonight.suggestion(now: at(lunes, 21), calendar: madrid) == at(lunes, 22))
+        #expect(LaterTonight.suggestion(now: at(martes, 3, 30), calendar: madrid) == at(martes, 3, 59))
+    }
+
+    @Test func conAvisoMasTardeNoSuenaElHabitualDeEsaNoche() {
+        let miercoles = lunes.adding(days: 2)
+        let p = plan([ScheduledSession(day: lunes, recipe: .officialA), ScheduledSession(day: miercoles, recipe: .officialB)])
+        let r = ReminderPlanner.requests(for: p, preferences: .init(enabled: true, hour: 21), now: at(lunes, 18),
+                                         postponedNight: lunes, calendar: madrid)
+        #expect(r.map(\.day) == [miercoles])
+    }
 }
