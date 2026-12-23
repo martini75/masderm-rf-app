@@ -148,7 +148,7 @@ private struct PostponeNightPicker: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Las noches en gris no se pueden elegir: ya han pasado o van justo después de otra sesión.")
+                Text("Toca la noche que prefieras. Las que están en gris no dejan una noche de descanso o son anteriores a esta sesión.")
                     .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
                 LazyVGrid(columns: columns, spacing: 4) {
                     ForEach(Array(["L", "M", "X", "J", "V", "S", "D"].enumerated()), id: \.offset) {
