@@ -14,6 +14,7 @@ struct PlanCalendarView: View {
     @Query private var openSessions: [OpenSession]
     @State private var sessionToPlay: PlayableSession?
     @State private var sessionToLog: ScheduledSession?
+    @State private var sessionToPostpone: ScheduledSession?
     @State private var monthOffset = 0
     @State private var selected: LocalDay?
     @State private var showTemplates = false
@@ -54,6 +55,10 @@ struct PlanCalendarView: View {
                     }
                     DayKindLegend()
                     if let selected, let plan { dayDetail(selected, plan) }
+                    if let stored = plans.first, let undo = stored.postponeUndo {
+                        PostponedNotice(stored: stored, undo: undo)
+                            .padding(14).background(brand.surfaceMuted)
+                    }
                     if let plan, plan.templateID != .coolOnly, profiles.first != nil {
                         SectionTitle("Días de tratamiento")
                         // Cierre explícito: pasar `changeDays` como referencia hace fallar al compilador de Xcode 26.3.
@@ -69,12 +74,18 @@ struct PlanCalendarView: View {
                 GuidedSessionView(session)
             }
             .sheet(item: $sessionToLog) { PastSessionForm(session: $0) }
+            .sheet(item: $sessionToPostpone) { session in
+                if let stored = plans.first {
+                    PostponeSheet(session: session, stored: stored, eligibility: profiles.first?.eligibility ?? .init())
+                }
+            }
         }
     }
 
     private func stats(_ plan: Plan) -> some View {
         let today = LocalDay.tonight
-        let past = plan.sessions.filter { $0.day < today && $0.recipe.isFullSession }
+        // Una sesión pospuesta no cuenta como fallo: cuenta la noche a la que se ha movido.
+        let past = plan.sessions.filter { $0.day < today && $0.recipe.isFullSession && $0.status != .skipped }
         let done = past.filter { $0.status == .done }.count
         let pct = past.isEmpty ? 100 : done * 100 / past.count
         return HStack(spacing: 12) {
@@ -85,7 +96,7 @@ struct PlanCalendarView: View {
 
     private func streak(_ plan: Plan) -> Int {
         var count = 0
-        for s in plan.sessions.filter({ $0.recipe.isFullSession && $0.day < LocalDay.tonight }).reversed() {
+        for s in plan.sessions.filter({ $0.recipe.isFullSession && $0.day < LocalDay.tonight && $0.status != .skipped }).reversed() {
             if s.status == .done { count += 1 } else { break }
         }
         return count
@@ -114,6 +125,7 @@ struct PlanCalendarView: View {
             Text(monthStart.formatted(.dateTime.month(.wide).year()).capitalized).font(brand.font(.headline))
             Spacer()
             Button { monthOffset += 1 } label: { Image(systemName: "chevron.right") }
+                .accessibilityIdentifier("calendar.nextMonth")
         }
         .foregroundStyle(brand.ink)
     }
@@ -148,6 +160,8 @@ struct PlanCalendarView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(day.date().formatted(date: .complete, time: .omitted)): \(s?.recipe.name ?? "descanso")")
+            .accessibilityIdentifier(day > .tonight && s?.status == .planned && s?.recipe.isFullSession == true
+                                     ? "calendar.session" : "calendar.day")
         } else {
             Color.clear.frame(minHeight: 40)
         }
@@ -173,8 +187,15 @@ struct PlanCalendarView: View {
             if let s = plan.session(on: day) {
                 Text(s.recipe.name).font(brand.font(.body, weight: .semibold))
                 Text(s.recipe.functionsSummary).font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
-                if s.status == .planned, day >= LocalDay.tonight, s.recipe.isFullSession {
-                    Button("No puedo esa noche") { skip(day) }.buttonStyle(.brandSecondary)
+                if s.status == .skipped {
+                    Text("Aplazada").font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                }
+                if s.status == .planned, day == LocalDay.tonight { LaterNotice() }
+                if s.status == .planned, day == LocalDay.tonight || (day > .tonight && s.recipe.isFullSession),
+                   openSessions.first?.snapshot?.planDay != day {
+                    Button("Posponer") { sessionToPostpone = s }
+                        .buttonStyle(.brandSecondary)
+                        .accessibilityIdentifier("calendar.postpone")
                 }
                 if s.status == .planned, day < LocalDay.tonight, s.recipe.isFullSession { catchUp(s) }
             } else {
@@ -202,12 +223,6 @@ struct PlanCalendarView: View {
         if open?.planDay != s.day {
             Button("Ya la hice") { sessionToLog = s }.buttonStyle(.brandSecondary)
         }
-    }
-
-    private func skip(_ day: LocalDay) {
-        guard let stored = plans.first, let plan = stored.plan else { return }
-        stored.plan = PlanEngine.skip(day, in: plan, eligibility: profiles.first?.eligibility ?? .init())
-        try? context.save()
     }
 
     /// Cambia los días de tratamiento: lo hecho se queda y el resto del plan se rehace desde hoy.

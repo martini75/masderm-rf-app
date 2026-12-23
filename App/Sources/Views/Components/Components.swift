@@ -103,7 +103,7 @@ struct DayKindLegend: View {
             legend(brand.coral, "Sesión")
             legend(brand.coralSoft.opacity(0.35), "Solo COOL")
             legend(brand.ink, "Hecha")
-            legend(brand.inkSecondary.opacity(0.3), "Saltada")
+            legend(brand.inkSecondary.opacity(0.3), "Aplazada")
         }
         .font(brand.font(.caption))
     }

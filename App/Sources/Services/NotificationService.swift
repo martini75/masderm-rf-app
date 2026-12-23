@@ -2,6 +2,7 @@ import Foundation
 import UserNotifications
 import Reminders
 import SessionPlayer
+import PlanEngine
 
 /// Envoltorio de `UNUserNotificationCenter` para los recordatorios del plan
 /// y los avisos de la sesión en curso (pitido de los 2 min, pulsar el botón, apagado).
@@ -88,6 +89,40 @@ final class NotificationService: NSObject {
         }
     }
 
+    // MARK: Más tarde hoy
+
+    /// Avisa de la sesión a la hora elegida y pide permiso si aún no se ha pedido.
+    /// Sustituye al aviso pospuesto que hubiera. Devuelve false si no se puede avisar.
+    func scheduleSnooze(_ session: ScheduledSession, at date: Date) async -> Bool {
+        guard await requestAuthorization() else { return false }
+        let text = ReminderPlanner.text(for: session.recipe)
+        let content = UNMutableNotificationContent()
+        content.title = text.title
+        content.body = text.body
+        content.sound = .default
+        content.threadIdentifier = "session-reminders"
+        content.categoryIdentifier = ReminderSnooze.categoryID
+        content.userInfo = [ReminderSnooze.fireDateKey: date.timeIntervalSince1970]
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
+        do {
+            try await center.add(UNNotificationRequest(identifier: ReminderSnooze.id(for: session.day),
+                                                       content: content, trigger: trigger))
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Cuándo suena el aviso pospuesto de esa noche. Se lee de lo guardado en el aviso porque
+    /// `nextTriggerDate()` de un aviso por intervalo cuenta desde ahora, no desde que se programó.
+    func snoozeDate(for day: LocalDay) async -> Date? {
+        let id = ReminderSnooze.id(for: day)
+        let times = await center.pendingNotificationRequests()
+            .filter { $0.identifier == id }
+            .compactMap { $0.content.userInfo[ReminderSnooze.fireDateKey] as? Double }
+        return times.first.map { Date(timeIntervalSince1970: $0) }
+    }
+
     /// Quita los avisos pospuestos (la sesión ya se ha hecho o se ha saltado).
     func cancelSnoozes() async {
         await removePending(withPrefix: ReminderSnooze.idPrefix)
@@ -141,6 +176,7 @@ extension NotificationService: UNUserNotificationCenterDelegate {
             .replacingOccurrences(of: ReminderSnooze.idPrefix, with: "")
         guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
         content.categoryIdentifier = ReminderSnooze.categoryID
+        content.userInfo = [ReminderSnooze.fireDateKey: Date.now.addingTimeInterval(snooze.seconds).timeIntervalSince1970]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: snooze.seconds, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: ReminderSnooze.idPrefix + day,
                                                     content: content, trigger: trigger))

@@ -1,8 +1,8 @@
 import XCTest
 
-/// Flujos básicos en el simulador. Los tests de reglas están en MasdermKit.
-final class SessionFlowUITests: XCTestCase {
-    private var app: XCUIApplication!
+/// Arranque y ayudas comunes.
+class UITestCase: XCTestCase {
+    fileprivate var app: XCUIApplication!
 
     override func setUp() {
         continueAfterFailure = false
@@ -11,7 +11,7 @@ final class SessionFlowUITests: XCTestCase {
         app.launch()
     }
 
-    private func completeOnboarding() {
+    fileprivate func completeOnboarding() {
         let name = app.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 60))
         let next = app.buttons["onboarding.next"]
@@ -34,19 +34,23 @@ final class SessionFlowUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Hoy"].waitForExistence(timeout: 10))
     }
 
-    /// La primera sesión pide permiso de avisos: se rechaza.
-    private func dismissNotificationPrompt() {
+    /// La primera vez se pide permiso de avisos: el primer botón lo rechaza y el segundo lo acepta.
+    fileprivate func dismissNotificationPrompt(allow: Bool = false) {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if alert.waitForExistence(timeout: 8) { alert.buttons.element(boundBy: 0).tap() }
+        if alert.waitForExistence(timeout: 8) { alert.buttons.element(boundBy: allow ? 1 : 0).tap() }
     }
 
-    private func screenshot(_ name: String) {
+    fileprivate func screenshot(_ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
     }
 
+}
+
+/// Flujos básicos en el simulador. Los tests de reglas están en MasdermKit.
+final class SessionFlowUITests: UITestCase {
     func testOnboardingLlegaAHoy() {
         completeOnboarding()
     }
@@ -90,5 +94,85 @@ final class SessionFlowUITests: XCTestCase {
         let partial = app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] 'Parcial'")).firstMatch
         XCTAssertTrue(partial.waitForExistence(timeout: 5))
         screenshot("6 historial")
+    }
+
+    /// Posponer desde el calendario mueve la sesión y se puede deshacer.
+    func testPosponerDesdeElCalendarioYDeshacer() {
+        completeOnboarding()
+        screenshot("p1 Hoy")
+        app.tabBars.buttons["Calendario"].tap()
+        let session = app.buttons["calendar.session"].firstMatch
+        if !session.waitForExistence(timeout: 5) { app.buttons["calendar.nextMonth"].tap() }
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        let label = session.label
+        session.tap()
+        let postpone = app.buttons["calendar.postpone"]
+        XCTAssertTrue(postpone.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !postpone.isHittable { app.swipeUp() }
+        postpone.tap()
+
+        let pick = app.buttons["postpone.pick"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        screenshot("p2 opciones")
+        pick.tap()
+        XCTAssertTrue(app.buttons["postpone.night"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["postpone.unavailable"].firstMatch.isEnabled)
+        screenshot("p3 elegir noche")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["postpone.tomorrow"].waitForExistence(timeout: 5))
+        app.buttons["postpone.tomorrow"].tap()
+
+        let undo = app.buttons["postpone.undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(identifier: "calendar.session").allElementsBoundByIndex.contains { $0.label == label })
+        for _ in 0..<4 where !undo.isHittable { app.swipeUp() }
+        screenshot("p4 pospuesta")
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(identifier: "calendar.session").allElementsBoundByIndex.contains { $0.label == label })
+    }
+
+    /// «Más tarde hoy» sin permiso de avisos lo dice en pantalla.
+    func testMasTardeHoySinPermisoLoDice() throws {
+        completeOnboarding()
+        let postpone = app.buttons["today.postpone"]
+        guard postpone.waitForExistence(timeout: 5) else { throw XCTSkip("Hoy no toca nada en el plan") }
+        for _ in 0..<4 where !postpone.isHittable { app.swipeUp() }
+        postpone.tap()
+        let later = app.buttons["postpone.later"]
+        if later.waitForExistence(timeout: 5) {
+            screenshot("t1 más tarde hoy")
+            later.tap()
+            dismissNotificationPrompt()
+        }
+        XCTAssertTrue(app.buttons["Abrir los ajustes"].waitForExistence(timeout: 10))
+        screenshot("t2 sin permiso")
+    }
+}
+
+/// Necesita que el permiso de avisos esté sin preguntar: en CI va aparte, con la app recién instalada.
+final class LaterTonightUITests: UITestCase {
+    func testMasTardeHoyProgramaElAvisoYSePuedeQuitar() throws {
+        completeOnboarding()
+        let postpone = app.buttons["today.postpone"]
+        guard postpone.waitForExistence(timeout: 5) else { throw XCTSkip("Hoy no toca nada en el plan") }
+        for _ in 0..<4 where !postpone.isHittable { app.swipeUp() }
+        postpone.tap()
+        XCTAssertTrue(app.buttons["postpone.later"].waitForExistence(timeout: 5))
+        app.buttons["postpone.later"].tap()
+        dismissNotificationPrompt(allow: true)
+
+        // La hora se lee del aviso que ha quedado programado en el sistema.
+        let remove = app.buttons["Quitar el aviso"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["today.start"].exists)
+        // Sigue ahí al volver a la app, aunque los recordatorios estén desactivados.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        sleep(2)
+        XCTAssertTrue(remove.exists)
+        remove.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
     }
 }

@@ -124,6 +124,8 @@ final class DeviceRecord {
 final class StoredPlan {
     var createdAt: Date
     var data: Data
+    /// Última sesión pospuesta, para poder deshacerlo. Opcional para que SwiftData migre solo.
+    var undoData: Data?
 
     init(plan: Plan) {
         createdAt = .now
@@ -133,6 +135,29 @@ final class StoredPlan {
     var plan: Plan? {
         get { try? JSONDecoder().decode(Plan.self, from: data) }
         set { if let newValue, let d = try? JSONEncoder().encode(newValue) { data = d } }
+    }
+}
+
+extension StoredPlan {
+    /// Lo que se puede deshacer ahora: la última sesión pospuesta esta noche, si el plan no ha cambiado después.
+    var postponeUndo: PostponeUndo? {
+        guard let undoData, let undo = try? JSONDecoder().decode(PostponeUndo.self, from: undoData),
+              let plan, undo.restored(from: plan, tonight: .tonight) != nil else { return nil }
+        return undo
+    }
+
+    func postpone(_ day: LocalDay, to night: LocalDay, eligibility: Eligibility) {
+        guard let before = plan,
+              let after = PlanEngine.postpone(day, to: night, in: before, eligibility: eligibility) else { return }
+        undoData = try? JSONEncoder().encode(
+            PostponeUndo(day: day, target: night, before: before, after: after, madeOn: .tonight))
+        plan = after
+    }
+
+    func undoPostpone() {
+        guard let undo = postponeUndo else { return }
+        plan = undo.before
+        undoData = nil
     }
 }
 

@@ -118,10 +118,20 @@ jobs:
             -scheme MasdermRF \
             -destination "id=$UDID" \
             -only-testing:MasdermRFUITests \
+            -skip-testing:MasdermRFUITests/LaterTonightUITests \
             -derivedDataPath build/ui \
             -resultBundlePath build/ui.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee build/ui.log | grep -E "error:|Test Case|TEST|\*\*"
+          # Las pruebas anteriores rechazan el permiso de avisos: al desinstalar se vuelve a preguntar.
+          xcrun simctl uninstall "$UDID" "$(plutil -extract CFBundleIdentifier raw build/ui/Build/Products/Debug-iphonesimulator/MasdermRF.app/Info.plist)"
+          xcodebuild test-without-building \
+            -project MasdermRF.xcodeproj \
+            -scheme MasdermRF \
+            -destination "id=$UDID" \
+            -only-testing:MasdermRFUITests/LaterTonightUITests \
+            -derivedDataPath build/ui \
+            | tee build/ui-avisos.log | grep -E "error:|Test Case|TEST|\*\*"
 
       - name: Sacar las capturas
         if: always()
@@ -135,4 +145,5 @@ jobs:
           path: |
             build/capturas
             build/ui.log
+            build/ui-avisos.log
           retention-days: 14

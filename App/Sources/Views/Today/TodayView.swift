@@ -16,6 +16,7 @@ struct TodayView: View {
     @Query private var openSessions: [OpenSession]
     @State private var sessionToPlay: PlayableSession?
     @State private var sessionToLog: ScheduledSession?
+    @State private var sessionToPostpone: ScheduledSession?
 
     private var profile: UserProfile? { profiles.first }
     private var plan: Plan? { plans.first?.plan }
@@ -80,6 +81,11 @@ struct TodayView: View {
                 GuidedSessionView(session)
             }
             .sheet(item: $sessionToLog) { PastSessionForm(session: $0) }
+            .sheet(item: $sessionToPostpone) { session in
+                if let stored = plans.first {
+                    PostponeSheet(session: session, stored: stored, eligibility: profile?.eligibility ?? .init())
+                }
+            }
         }
     }
 
@@ -104,6 +110,7 @@ struct TodayView: View {
                 if let rule = violation(s.recipe) {
                     Text(rule.description).font(brand.font(.callout)).foregroundStyle(brand.coralDeep)
                 }
+                LaterNotice()
                 Button("Empezar sesión") { sessionToPlay = PlayableSession(s) }
                     .buttonStyle(.brandPrimary)
                     .disabled(violation(s.recipe) != nil)
@@ -111,16 +118,18 @@ struct TodayView: View {
                 Button("Ya la he hecho") { sessionToLog = s }
                     .buttonStyle(.brandSecondary)
                     .accessibilityIdentifier("today.alreadyDone")
-                if s.recipe.isFullSession {
-                    Button("Hoy no puedo") { skipToday() }
-                        .buttonStyle(.brandSecondary)
-                        .accessibilityIdentifier("today.skip")
-                }
+                Button("Posponer") { sessionToPostpone = s }
+                    .buttonStyle(.brandSecondary)
+                    .accessibilityIdentifier("today.postpone")
             } else {
                 if todaySession?.status == .skipped {
                     Text("Sesión aplazada").font(brand.font(.title2, weight: .semibold))
-                    Text("La hemos movido al próximo día que toca. Puedes verlo en el calendario.")
-                        .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
+                    if let stored = plans.first, let undo = stored.postponeUndo, undo.day == today {
+                        PostponedNotice(stored: stored, undo: undo)
+                    } else {
+                        Text("Puedes ver los próximos días en el calendario.")
+                            .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
+                    }
                 } else {
                     Text("Hoy descansas").font(brand.font(.title2, weight: .semibold))
                 }
@@ -233,13 +242,6 @@ struct TodayView: View {
         d.usedSecondsSinceCharge = 0
         d.lastChargeAt = .now
         context.insert(ChargeEvent())
-        try? context.save()
-    }
-
-    /// Igual que «No puedo esa noche» del calendario: la sesión se corre al siguiente hueco válido.
-    private func skipToday() {
-        guard let stored = plans.first, let plan = stored.plan else { return }
-        stored.plan = PlanEngine.skip(today, in: plan, eligibility: profile?.eligibility ?? .init())
         try? context.save()
     }
 
