@@ -176,3 +176,43 @@ final class LaterTonightUITests: UITestCase {
         XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
     }
 }
+
+/// Abrir la app tocando un recordatorio. Los avisos los manda `ci/pruebas_avisos.sh` mientras corren las pruebas.
+final class OpenFromReminderUITests: UITestCase {
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    private func allowReminders() {
+        completeOnboarding()
+        app.tabBars.buttons["Perfil"].tap()
+        let toggle = app.switches["Recordarme las sesiones"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        dismissNotificationPrompt(allow: true)
+    }
+
+    private func tapReminder() {
+        let banner = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 40), "No ha llegado el recordatorio")
+        banner.tap()
+    }
+
+    private func assertStaysOpen() {
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "La app no se ha abierto")
+        sleep(5)
+        XCTAssertEqual(app.state, .runningForeground, "La app se ha cerrado al abrirla desde el recordatorio")
+    }
+
+    func testAbrirDesdeElRecordatorioEnSegundoPlano() {
+        allowReminders()
+        XCUIDevice.shared.press(.home)
+        tapReminder()
+        assertStaysOpen()
+    }
+
+    func testAbrirDesdeElRecordatorioConLaAppCerrada() {
+        allowReminders()
+        app.terminate()
+        tapReminder()
+        assertStaysOpen()
+    }
+}
