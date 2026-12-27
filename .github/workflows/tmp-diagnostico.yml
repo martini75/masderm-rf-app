@@ -7,13 +7,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.mac }}
+        codigo: [antes, despues]
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - run: git show a3eb782:App/Sources/Services/NotificationService.swift > App/Sources/Services/NotificationService.swift
+      - if: matrix.codigo == 'antes'
+        run: git show a3eb782:App/Sources/Services/NotificationService.swift > App/Sources/Services/NotificationService.swift
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
@@ -31,6 +32,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project MasdermRF.xcodeproj -scheme MasdermRF -destination "id=$UDID" \
             -derivedDataPath build/ui CODE_SIGNING_ALLOWED=NO | tee build/ui.log | grep -E "error:|\*\*"
+          xcrun simctl listapps "$UDID" | grep -q masdermrf || xcrun simctl install "$UDID" build/ui/Build/Products/Debug-iphonesimulator/MasdermRF.app
           ci/pruebas_avisos.sh "$UDID"
       - if: failure()
         run: find ~/Library/Logs/DiagnosticReports -name 'MasdermRF-*.ips' -exec python3 ci/motivo_cierre.py {} +
