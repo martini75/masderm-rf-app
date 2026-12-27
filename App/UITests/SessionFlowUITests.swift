@@ -190,10 +190,15 @@ final class OpenFromReminderUITests: UITestCase {
         dismissNotificationPrompt(allow: true)
     }
 
+    /// Toca el aviso. Dura unos segundos en pantalla: si se quita justo antes del toque, se espera al siguiente.
     private func tapReminder() {
         let banner = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 40), "No ha llegado el recordatorio")
-        banner.tap()
+        for _ in 0..<4 where app.state != .runningForeground {
+            XCTAssertTrue(banner.waitForExistence(timeout: 40), "No ha llegado el recordatorio")
+            // Por posición y no con `banner.tap()`, que falla si el aviso ya no está.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            _ = app.wait(for: .runningForeground, timeout: 10)
+        }
     }
 
     private func assertStaysOpen() {

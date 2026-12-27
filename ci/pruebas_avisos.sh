@@ -18,6 +18,7 @@ JSON
 while true; do xcrun simctl push "$UDID" "$APP_ID" build/recordatorio.json >/dev/null 2>&1 || true; sleep 8; done &
 AVISOS=$!
 trap 'kill $AVISOS' EXIT
+touch build/antes-de-los-avisos
 
 xcodebuild test-without-building \
   -project MasdermRF.xcodeproj \
@@ -26,3 +27,12 @@ xcodebuild test-without-building \
   -only-testing:MasdermRFUITests/OpenFromReminderUITests \
   -derivedDataPath build/ui \
   | tee build/ui-abrir-aviso.log | grep -E "error:|Test Case|TEST|\*\*"
+
+# La prueba puede no enterarse de un cierre muy rápido al arrancar; iOS sí deja un informe.
+sleep 10
+CIERRES=$(find ~/Library/Logs/DiagnosticReports -name 'MasdermRF-*.ips' -newer build/antes-de-los-avisos)
+if [ -n "$CIERRES" ]; then
+  echo "::error::La app se ha cerrado al abrirla desde el recordatorio"
+  exit 1
+fi
+echo "Sin cierres al abrir la app desde el recordatorio"
