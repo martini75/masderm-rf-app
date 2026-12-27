@@ -64,7 +64,9 @@ struct PlanCalendarView: View {
                         // Cierre explícito: pasar `changeDays` como referencia hace fallar al compilador de Xcode 26.3.
                         SessionDaysPicker(days: Binding(get: { sessionDays }, set: { days in changeDays(days) }))
                     }
-                    Button("Cambiar de plan") { showTemplates = true }.buttonStyle(.brandSecondary)
+                    Button("Cambiar de plan") { showTemplates = true }
+                        .buttonStyle(.brandSecondary)
+                        .accessibilityIdentifier("calendar.changePlan")
                 }
                 .padding(20)
             }
@@ -237,13 +239,15 @@ struct PlanCalendarView: View {
 
     private var templatePicker: some View {
         NavigationStack {
+            let started = plans.compactMap(\.plan)
             List(PlanTemplate.all) { t in
+                let progress = PlanProgress(of: t.id, in: started)
                 NavigationLink {
-                    PlanDetailView(template: t, chooseTitle: "Empezar este plan", sessionDays: sessionDays) { days in
+                    PlanDetailView(template: t, chooseTitle: progress.remainingWeeks == nil ? "Empezar este plan" : "Continuar este plan", sessionDays: sessionDays) { days in
                         let profile = profiles.first
                         if t.id != .coolOnly { profile?.preferredWeekdays = days.sorted() }
                         let new = PlanEngine.generate(PlanRequest(
-                            template: t.id, start: .tonight,
+                            template: t.id, start: .tonight, weeks: progress.remainingWeeks,
                             weekdays: profile.map { Set($0.preferredWeekdays) },
                             eligibility: profile?.eligibility ?? .init()))
                         context.insert(StoredPlan(plan: new))
@@ -251,11 +255,15 @@ struct PlanCalendarView: View {
                         showTemplates = false
                     }
                 } label: {
-                    VStack(alignment: .leading) {
-                        Text(t.name).font(brand.font(.headline, weight: .semibold)).foregroundStyle(brand.ink)
-                        Text(t.summary).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                    HStack(alignment: .top, spacing: 14) {
+                        PlanRing(progress: progress).frame(width: 46, height: 46)
+                        VStack(alignment: .leading) {
+                            Text(t.name).font(brand.font(.headline, weight: .semibold)).foregroundStyle(brand.ink)
+                            Text(t.summary).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                        }
                     }
                 }
+                .accessibilityIdentifier("plan.row.\(t.id.rawValue)")
             }
             .navigationTitle("Planes")
         }

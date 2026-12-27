@@ -96,6 +96,42 @@ final class SessionFlowUITests: UITestCase {
         screenshot("6 historial")
     }
 
+    /// Los anillos distinguen los planes en curso, en pausa, completados y sin empezar.
+    func testAnillosDeLosPlanes() {
+        app.terminate()
+        app.launchArguments.append("-uitest-planes")
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Progreso"].waitForExistence(timeout: 60))
+        app.tabBars.buttons["Progreso"].tap()
+        let ring = { (id: String) in self.app.buttons["plan.ring.\(id)"] }
+        XCTAssertTrue(ring("firmness").waitForExistence(timeout: 5))
+        XCTAssertTrue(ring("firmness").label.contains("En curso"), ring("firmness").label)
+        XCTAssertTrue(ring("initiation").label.contains("Completado"), ring("initiation").label)
+        XCTAssertTrue(ring("official").label.contains("En pausa"), ring("official").label)
+        XCTAssertTrue(ring("eyeContour").label.contains("Sin empezar"), ring("eyeContour").label)
+        screenshot("a1 anillos en Progreso")
+
+        app.tabBars.buttons["Calendario"].tap()
+        let change = app.buttons["calendar.changePlan"]
+        XCTAssertTrue(change.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !change.isHittable { app.swipeUp() }
+        change.tap()
+        let official = app.descendants(matching: .any)["plan.row.official"].firstMatch
+        XCTAssertTrue(official.waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("a2 anillos al cambiar de plan")
+        official.tap()
+        let resume = app.buttons["plan.choose"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertTrue(resume.label.lowercased().contains("continuar"), resume.label)
+        for _ in 0..<5 where !resume.isHittable { app.swipeUp() }
+        resume.tap()
+        app.tabBars.buttons["Progreso"].tap()
+        XCTAssertTrue(ring("official").waitForExistence(timeout: 5))
+        XCTAssertTrue(ring("official").label.contains("En curso, 14 de 36"), ring("official").label)
+        XCTAssertTrue(ring("firmness").label.contains("En pausa"), ring("firmness").label)
+    }
+
     /// Posponer desde el calendario mueve la sesión y se puede deshacer.
     func testPosponerDesdeElCalendarioYDeshacer() {
         completeOnboarding()

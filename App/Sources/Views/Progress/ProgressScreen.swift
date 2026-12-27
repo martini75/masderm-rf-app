@@ -12,12 +12,16 @@ struct ProgressScreen: View {
     @Query(sort: \SessionLog.date, order: .reverse) private var logs: [SessionLog]
     @Query(sort: \SkinCheck.date) private var checks: [SkinCheck]
     @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
+    @Query private var profiles: [UserProfile]
     @State private var showSkinCheck = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    SectionTitle("Tus planes")
+                    PlanRingsGrid(plans: plans.compactMap(\.plan),
+                                  sessionDays: Set(profiles.first?.preferredWeekdays ?? []))
                     if let plan = plans.first?.plan { planProgress(plan) }
 
                     SectionTitle("Minutos por función")

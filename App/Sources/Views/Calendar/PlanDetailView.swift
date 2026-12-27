@@ -86,7 +86,9 @@ struct PlanDetailView: View {
                 }
 
                 if let onChoose {
-                    Button(chooseTitle) { onChoose(sessionDays) }.buttonStyle(.brandPrimary)
+                    Button(chooseTitle) { onChoose(sessionDays) }
+                        .buttonStyle(.brandPrimary)
+                        .accessibilityIdentifier("plan.choose")
                 }
             }
             .padding(20)
@@ -118,7 +120,7 @@ struct PlanDetailView: View {
                     .font(brand.font(.callout, weight: .semibold))
             }
             if template.id == .official {
-                Text("Semanas 1 y 3: Sesión A \(SessionDaysText.list(sessionDays)). Semanas 2 y 4: Sesión B esos mismos días.")
+                Text("Semanas impares: Sesión A \(SessionDaysText.list(sessionDays)). Semanas pares: Sesión B esos mismos días.")
                     .font(brand.font(.callout))
             } else if template.rotation.count > 1 {
                 Text("Se alternan en noches alternas.").font(brand.font(.callout))

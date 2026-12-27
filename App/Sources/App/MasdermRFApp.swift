@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import Brand
+import PlanEngine
 import UIKit
 
 @main
@@ -32,7 +33,11 @@ struct MasdermRFApp: App {
             if phase == .active { Task { await updates.checkIfDue() } }
         }
         .modelContainer(for: AppSchema.models,
-                        inMemory: ProcessInfo.processInfo.arguments.contains("-uitest-reset"))
+                        inMemory: ProcessInfo.processInfo.arguments.contains("-uitest-reset")) { result in
+            #if DEBUG
+            if case .success(let container) = result { UITestData.seedPlansIfAsked(in: container.mainContext) }
+            #endif
+        }
     }
 }
 
@@ -49,6 +54,29 @@ struct RootView: View {
     }
 }
 
+/// Vista invisible que pasa a 12 semanas, una sola vez, el plan que ya estaba en marcha al actualizar la app.
+struct PlanLengthSync: View {
+    @Environment(\.modelContext) private var context
+    @Query private var profiles: [UserProfile]
+    @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .task { extend() }
+    }
+
+    private func extend() {
+        guard let stored = plans.first, !stored.hasFullLength, let plan = stored.plan else { return }
+        stored.plan = PlanEngine.extendToFullLength(
+            plan, weekdays: profiles.first.map { Set($0.preferredWeekdays) }, from: .tonight,
+            eligibility: profiles.first?.eligibility ?? .init())
+        stored.hasFullLength = true
+        try? context.save()
+    }
+}
+
 struct MainTabView: View {
     private let updates = UpdateCenter.shared
 
@@ -62,6 +90,7 @@ struct MainTabView: View {
         }
         .background { ReminderSync() }
         .background { OpenSessionSync() }
+        .background { PlanLengthSync() }
         .safeAreaInset(edge: .top, spacing: 0) {
             UpdateBanner(updates: updates)
                 .animation(.easeInOut, value: updates.showsReleaseBanner)
