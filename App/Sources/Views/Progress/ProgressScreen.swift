@@ -70,15 +70,6 @@ struct ProgressScreen: View {
                         .padding(.vertical, 6)
                         Divider()
                     }
-
-                    SectionTitle("Experiencias reales")
-                    ScrollView(.horizontal) {
-                        HStack {
-                            ForEach(brand.config.videos.filter { $0.placement.contains("progress") }) {
-                                BrandVideoPlayer(video: $0).frame(width: 260)
-                            }
-                        }
-                    }
                 }
                 .padding(20)
             }
