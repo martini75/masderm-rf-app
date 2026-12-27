@@ -9,6 +9,8 @@
 #   ASC_ISSUER_ID          Issuer ID de esa clave
 #   ASC_KEY_P8_BASE64      El archivo AuthKey_XXXX.p8 en base64
 # La firma la gestiona Apple en la nube con esa clave: no hace falta exportar certificados desde un Mac.
+# Se compila sin firmar y solo se firma al exportar, con el certificado de distribución. Así las
+# subidas no crean ni revocan certificados de desarrollo (cada revocación es un correo de Apple).
 name: Subir a TestFlight
 
 on:
@@ -25,6 +27,10 @@ on:
     inputs:
       solo_estado:
         description: "Solo mirar el estado de las builds en TestFlight (no compila ni sube)"
+        type: boolean
+        default: false
+      solo_probar:
+        description: "Compilar y firmar sin subir nada a TestFlight (para probar cambios en la firma)"
         type: boolean
         default: false
       mac:
@@ -85,11 +91,7 @@ jobs:
           echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
           echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
 
-      # Cada Mac nuevo deja un certificado de desarrollo; al llegar al máximo de Apple el archivo falla.
-      - name: Limpiar certificados de desarrollo antiguos
-        if: ${{ !inputs.solo_estado }}
-        run: python3 ci/asc_limpiar_certificados.py
-
+      # Sin firmar y sin la clave de Apple: aquí no se puede crear ningún certificado.
       - name: Archivar
         if: ${{ !inputs.solo_estado }}
         run: |
@@ -99,18 +101,16 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/MasdermRF.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+          ci/firmar_archivo.sh "$RUNNER_TEMP/MasdermRF.xcarchive"
 
-      - name: Exportar y subir a TestFlight
+      - name: ${{ inputs.solo_probar && 'Exportar sin subir' || 'Exportar y subir a TestFlight' }}
         if: ${{ !inputs.solo_estado }}
+        env:
+          DESTINO: ${{ inputs.solo_probar && 'export' || 'upload' }}
         run: |
-          sed "s/__TEAM_ID__/$APPLE_TEAM_ID/" ci/ExportOptions-TestFlight.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          sed -e "s/__TEAM_ID__/$APPLE_TEAM_ID/" -e "s/__DESTINO__/$DESTINO/" ci/ExportOptions-TestFlight.plist > "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/MasdermRF.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
@@ -120,6 +120,20 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
+      - name: Comprobar la app exportada
+        if: ${{ inputs.solo_probar && !inputs.solo_estado }}
+        run: |
+          unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/ipa"
+          APP="$RUNNER_TEMP/ipa/Payload/MasdermRF.app"
+          codesign --verify --deep --strict "$APP"
+          ci/comprobar_permisos.sh "$APP"
+          for firmado in "$APP" "$APP"/PlugIns/*.appex; do
+            # Solo el tipo de certificado: el nombre del titular no debe salir en un registro público.
+            codesign -dvv "$firmado" 2>&1 | grep -q "^Authority=Apple Distribution" \
+              || { echo "::error::$(basename "$firmado") no está firmado para distribución"; exit 1; }
+            echo "$(basename "$firmado"): firmado para distribución"
+          done
+
       - name: Borrar la clave
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
@@ -128,7 +142,7 @@ jobs:
   # Corre en Linux para no gastar minutos de Mac mientras se espera.
   publicar:
     needs: testflight
-    if: ${{ !inputs.solo_estado }}
+    if: ${{ !inputs.solo_estado && !inputs.solo_probar }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

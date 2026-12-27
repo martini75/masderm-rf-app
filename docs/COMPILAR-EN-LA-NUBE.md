@@ -46,5 +46,9 @@ Pasos, todos desde el navegador:
    Desde que hay actualizaciones automáticas, además se lanza solo en cada push a `main` que cambie la app
    (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
 
+La app se compila sin firmar y se firma al exportarla, con el certificado de distribución que guarda Apple.
+Por eso las subidas no crean ni revocan certificados de desarrollo en la cuenta. Para probar un cambio en la
+firma sin subir nada a TestFlight: Run workflow con **solo_probar** marcado.
+
 El icono actual (`App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`) es provisional:
 cámbialo por uno definitivo de 1024×1024, sin transparencia.

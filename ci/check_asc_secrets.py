@@ -46,6 +46,11 @@ try:
             d = beta.get((b.get("relationships", {}).get("buildBetaDetail", {}).get("data") or {}).get("id"), {})
             print(f"  build {a.get('version')}: procesado={a.get('processingState')} subida={a.get('uploadedDate')} "
                   f"caduca={a.get('expirationDate')} pruebas_internas={d.get('internalBuildState')}")
+    # Las subidas no deben crear certificados de desarrollo: este número no debería crecer con ellas.
+    req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/certificates?limit=200&fields[certificates]=certificateType",
+                                 headers={"Authorization": f"Bearer {token}"})
+    tipos = [c["attributes"]["certificateType"] for c in json.load(urllib.request.urlopen(req))["data"]]
+    print(f"\nCertificados en la cuenta: {len(tipos)}; de desarrollo: {sum(t in ('DEVELOPMENT', 'IOS_DEVELOPMENT') for t in tipos)}")
 except urllib.error.HTTPError as e:
     check("La clave funciona con App Store Connect", False,
           f"Apple responde {e.code}. Key ID e Issuer ID no corresponden a esta clave, la clave está revocada o es individual en vez de equipo")
