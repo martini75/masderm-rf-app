@@ -117,6 +117,7 @@ jobs:
             -project MasdermRF.xcodeproj \
             -scheme MasdermRF \
             -destination "id=$UDID" \
+            -only-testing:MasdermRFTests \
             -only-testing:MasdermRFUITests \
             -skip-testing:MasdermRFUITests/LaterTonightUITests \
             -skip-testing:MasdermRFUITests/OpenFromReminderUITests \
