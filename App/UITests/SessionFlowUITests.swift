@@ -190,12 +190,16 @@ final class OpenFromReminderUITests: UITestCase {
         dismissNotificationPrompt(allow: true)
     }
 
-    /// Toca el aviso. Dura unos segundos en pantalla: si se quita justo antes del toque, se espera al siguiente.
+    /// Toca el aviso con Ajustes delante, no con la pantalla de inicio: allí un toque que no acierte
+    /// en el aviso puede abrir la app por su icono, y entonces la prueba no comprueba nada.
     private func tapReminder() {
+        XCUIApplication(bundleIdentifier: "com.apple.Preferences").launch()
         let banner = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch
-        for _ in 0..<4 where app.state != .runningForeground {
+        for _ in 0..<5 where app.state != .runningForeground {
             XCTAssertTrue(banner.waitForExistence(timeout: 40), "No ha llegado el recordatorio")
-            // Por posición y no con `banner.tap()`, que falla si el aviso ya no está.
+            // Mientras baja, el aviso todavía no se puede tocar.
+            sleep(1)
+            // Por posición y no con `banner.tap()`, que falla si el aviso ya se ha quitado.
             springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
             _ = app.wait(for: .runningForeground, timeout: 10)
         }
@@ -209,7 +213,6 @@ final class OpenFromReminderUITests: UITestCase {
 
     func testAbrirDesdeElRecordatorioEnSegundoPlano() {
         allowReminders()
-        XCUIDevice.shared.press(.home)
         tapReminder()
         assertStaysOpen()
     }
