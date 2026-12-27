@@ -27,7 +27,7 @@ jobs:
 
   ios-build:
     name: Compilar la app (macOS)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +89,7 @@ jobs:
   ui-tests:
     name: Pruebas de interfaz (simulador)
     if: github.event_name != 'push'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
