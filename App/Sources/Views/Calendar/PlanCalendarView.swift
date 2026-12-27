@@ -64,7 +64,9 @@ struct PlanCalendarView: View {
                         // Cierre explícito: pasar `changeDays` como referencia hace fallar al compilador de Xcode 26.3.
                         SessionDaysPicker(days: Binding(get: { sessionDays }, set: { days in changeDays(days) }))
                     }
-                    Button("Cambiar de plan") { showTemplates = true }.buttonStyle(.brandSecondary)
+                    Button("Cambiar de plan") { showTemplates = true }
+                        .buttonStyle(.brandSecondary)
+                        .accessibilityIdentifier("calendar.changePlan")
                 }
                 .padding(20)
             }
@@ -261,6 +263,7 @@ struct PlanCalendarView: View {
                         }
                     }
                 }
+                .accessibilityIdentifier("plan.row.\(t.id.rawValue)")
             }
             .navigationTitle("Planes")
         }

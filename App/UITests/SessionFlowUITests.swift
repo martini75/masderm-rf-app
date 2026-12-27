@@ -112,17 +112,18 @@ final class SessionFlowUITests: UITestCase {
         screenshot("a1 anillos en Progreso")
 
         app.tabBars.buttons["Calendario"].tap()
-        let change = app.buttons["Cambiar de plan"]
+        let change = app.buttons["calendar.changePlan"]
         XCTAssertTrue(change.waitForExistence(timeout: 5))
         for _ in 0..<5 where !change.isHittable { app.swipeUp() }
         change.tap()
-        let official = app.staticTexts["Oficial Masderm"].firstMatch
+        let official = app.descendants(matching: .any)["plan.row.official"].firstMatch
         XCTAssertTrue(official.waitForExistence(timeout: 5))
         sleep(1)
         screenshot("a2 anillos al cambiar de plan")
         official.tap()
-        let resume = app.buttons["Continuar este plan"]
+        let resume = app.buttons["plan.choose"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertTrue(resume.label.lowercased().contains("continuar"), resume.label)
         for _ in 0..<5 where !resume.isHittable { app.swipeUp() }
         resume.tap()
         app.tabBars.buttons["Progreso"].tap()

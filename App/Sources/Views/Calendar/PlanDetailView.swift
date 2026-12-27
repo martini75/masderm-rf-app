@@ -86,7 +86,9 @@ struct PlanDetailView: View {
                 }
 
                 if let onChoose {
-                    Button(chooseTitle) { onChoose(sessionDays) }.buttonStyle(.brandPrimary)
+                    Button(chooseTitle) { onChoose(sessionDays) }
+                        .buttonStyle(.brandPrimary)
+                        .accessibilityIdentifier("plan.choose")
                 }
             }
             .padding(20)

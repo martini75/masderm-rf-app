@@ -44,7 +44,7 @@ struct PlanRingsGrid: View {
     let sessionDays: Set<Int>
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10, alignment: .top)], spacing: 18) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 6, alignment: .top)], spacing: 18) {
             ForEach(PlanTemplate.all) { template in
                 let progress = PlanProgress(of: template.id, in: plans)
                 NavigationLink {
@@ -55,6 +55,9 @@ struct PlanRingsGrid: View {
                         Text(template.name)
                             .font(brand.font(.caption, weight: progress.isCurrent ? .semibold : .regular))
                             .foregroundStyle(brand.ink)
+                            // «Mantenimiento» se encoge un poco en vez de partirse con un guion.
+                            .lineLimit(template.name.contains(" ") ? 2 : 1)
+                            .minimumScaleFactor(0.8)
                         Text(progress.statusText)
                             .font(brand.font(.caption2))
                             .foregroundStyle(progress.status == .active ? brand.coralDeep : brand.inkSecondary)
