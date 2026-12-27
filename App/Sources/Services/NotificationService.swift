@@ -154,31 +154,44 @@ final class NotificationService: NSObject {
     }
 }
 
+// Con las variantes `async` de estos métodos, Swift avisa a iOS de que ha terminado desde un hilo
+// cualquiera y UIKit cierra la app («Call must be made on main thread») al tocar un recordatorio.
+// Por eso se usan las de `completionHandler`, que se llama siempre en el hilo principal.
 extension NotificationService: UNUserNotificationCenterDelegate {
     /// Con la app abierta: los avisos de la sesión solo suenan (la pantalla ya lo muestra);
     /// los recordatorios se ven como siempre.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        if notification.request.identifier.hasPrefix(SessionAlert.idPrefix) {
-            return [.sound]
-        }
-        return [.banner, .list, .sound]
+                                            willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let isSessionAlert = notification.request.identifier.hasPrefix(SessionAlert.idPrefix)
+        nonisolated(unsafe) let finish = completionHandler
+        DispatchQueue.main.async { finish(isSessionAlert ? [.sound] : [.banner, .list, .sound]) }
     }
 
     /// «Posponer 30 min» o «Posponer 1 h»: vuelve a avisar pasado ese tiempo con el mismo texto
-    /// y los mismos botones, así se puede posponer otra vez.
+    /// y los mismos botones, así se puede posponer otra vez. Tocar el aviso solo abre la app.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            didReceive response: UNNotificationResponse) async {
-        guard let snooze = ReminderSnooze(actionID: response.actionIdentifier) else { return }
+                                            didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        nonisolated(unsafe) let finish = completionHandler
+        guard let request = Self.snoozeRequest(for: response) else {
+            DispatchQueue.main.async { finish() }
+            return
+        }
+        center.add(request) { _ in DispatchQueue.main.async { finish() } }
+    }
+
+    /// El aviso pospuesto que toca programar, o nil si no se ha pulsado un botón de posponer.
+    private nonisolated static func snoozeRequest(for response: UNNotificationResponse) -> UNNotificationRequest? {
+        guard let snooze = ReminderSnooze(actionID: response.actionIdentifier) else { return nil }
         let request = response.notification.request
         let day = request.identifier
             .replacingOccurrences(of: ReminderPlanner.idPrefix, with: "")
             .replacingOccurrences(of: ReminderSnooze.idPrefix, with: "")
-        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return nil }
         content.categoryIdentifier = ReminderSnooze.categoryID
         content.userInfo = [ReminderSnooze.fireDateKey: Date.now.addingTimeInterval(snooze.seconds).timeIntervalSince1970]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: snooze.seconds, repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: ReminderSnooze.idPrefix + day,
-                                                    content: content, trigger: trigger))
+        return UNNotificationRequest(identifier: ReminderSnooze.idPrefix + day, content: content, trigger: trigger)
     }
 }

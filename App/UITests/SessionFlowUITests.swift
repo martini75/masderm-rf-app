@@ -176,3 +176,51 @@ final class LaterTonightUITests: UITestCase {
         XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
     }
 }
+
+/// Abrir la app tocando un recordatorio. Los avisos los manda `ci/pruebas_avisos.sh` mientras corren las pruebas.
+final class OpenFromReminderUITests: UITestCase {
+    private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    private func allowReminders() {
+        completeOnboarding()
+        app.tabBars.buttons["Perfil"].tap()
+        let toggle = app.switches["Recordarme las sesiones"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        dismissNotificationPrompt(allow: true)
+    }
+
+    /// Toca el aviso con Ajustes delante, no con la pantalla de inicio: allí un toque que no acierte
+    /// en el aviso puede abrir la app por su icono, y entonces la prueba no comprueba nada.
+    private func tapReminder() {
+        XCUIApplication(bundleIdentifier: "com.apple.Preferences").launch()
+        let banner = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch
+        for _ in 0..<5 where app.state != .runningForeground {
+            XCTAssertTrue(banner.waitForExistence(timeout: 40), "No ha llegado el recordatorio")
+            // Mientras baja, el aviso todavía no se puede tocar.
+            sleep(1)
+            // Por posición y no con `banner.tap()`, que falla si el aviso ya se ha quitado.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            _ = app.wait(for: .runningForeground, timeout: 10)
+        }
+    }
+
+    private func assertStaysOpen() {
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "La app no se ha abierto")
+        sleep(5)
+        XCTAssertEqual(app.state, .runningForeground, "La app se ha cerrado al abrirla desde el recordatorio")
+    }
+
+    func testAbrirDesdeElRecordatorioEnSegundoPlano() {
+        allowReminders()
+        tapReminder()
+        assertStaysOpen()
+    }
+
+    func testAbrirDesdeElRecordatorioConLaAppCerrada() {
+        allowReminders()
+        app.terminate()
+        tapReminder()
+        assertStaysOpen()
+    }
+}
