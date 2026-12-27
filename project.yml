@@ -99,6 +99,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.sharifjano.masdermrf.widgets
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
+  MasdermRFTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [App/Tests]
+    dependencies:
+      - target: MasdermRF
   MasdermRFUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -112,6 +118,7 @@ schemes:
         MasdermRF: all
     test:
       targets:
+        - MasdermRFTests
         - MasdermRFUITests
         - package: MasdermKit/DeviceKnowledgeTests
         - package: MasdermKit/PlanEngineTests

@@ -117,8 +117,10 @@ jobs:
             -project MasdermRF.xcodeproj \
             -scheme MasdermRF \
             -destination "id=$UDID" \
+            -only-testing:MasdermRFTests \
             -only-testing:MasdermRFUITests \
             -skip-testing:MasdermRFUITests/LaterTonightUITests \
+            -skip-testing:MasdermRFUITests/OpenFromReminderUITests \
             -derivedDataPath build/ui \
             -resultBundlePath build/ui.xcresult \
             CODE_SIGNING_ALLOWED=NO \
@@ -132,6 +134,11 @@ jobs:
             -only-testing:MasdermRFUITests/LaterTonightUITests \
             -derivedDataPath build/ui \
             | tee build/ui-avisos.log | grep -E "error:|Test Case|TEST|\*\*"
+          ci/pruebas_avisos.sh "$UDID"
+
+      - name: Motivo si la app se ha cerrado
+        if: failure()
+        run: find ~/Library/Logs/DiagnosticReports -name 'MasdermRF-*.ips' -exec python3 ci/motivo_cierre.py {} +
 
       - name: Sacar las capturas
         if: always()
@@ -160,4 +167,5 @@ jobs:
             build/capturas
             build/ui.log
             build/ui-avisos.log
+            build/ui-abrir-aviso.log
           retention-days: 14
