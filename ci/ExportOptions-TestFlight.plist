@@ -5,7 +5,7 @@
 	<key>method</key>
 	<string>app-store-connect</string>
 	<key>destination</key>
-	<string>upload</string>
+	<string>__DESTINO__</string>
 	<key>teamID</key>
 	<string>__TEAM_ID__</string>
 	<key>signingStyle</key>
