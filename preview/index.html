@@ -267,8 +267,7 @@ function progV(){
   const mins={}; S.logs.forEach(l=>l.f.forEach(f=>mins[f]=(mins[f]||0)+4));
   const max=Math.max(8,...Object.values(mins));
   return `<div class="st">Minutos por función</div>${S.logs.length?`<div class="bars">${ORDER.map(f=>`<div class="r"><span>${f}</span><div class="bar" style="width:${(mins[f]||0)/max*70}%;background:${FN[f].g==='rf'?'var(--coral)':'var(--soft)'}"></div><span class="sub">${mins[f]||0}</span></div>`).join('')}</div>`:'<p class="sub">Aún no hay sesiones. Haz la de hoy para verla aquí.</p>'}
-   <div class="st">Historial</div>${S.logs.map(l=>`<div class="row"><span>${l.name}</span><span class="sub">${l.f.join(' · ')}</span></div>`).join('')||'<p class="sub">Vacío</p>'}
-   <div class="st">Experiencias reales</div><video controls preload="none" poster="https://masderm.com/cdn/shop/files/preview_images/24ed18e27d1c4dfea43348857a42d2a8.thumbnail.0000000000_small.jpg" src="https://masderm.com/cdn/shop/videos/c/vp/24ed18e27d1c4dfea43348857a42d2a8/24ed18e27d1c4dfea43348857a42d2a8.HD-1080p-7.2Mbps-86663474.mp4"></video>`;
+   <div class="st">Historial</div>${S.logs.map(l=>`<div class="row"><span>${l.name}</span><span class="sub">${l.f.join(' · ')}</span></div>`).join('')||'<p class="sub">Vacío</p>'}`;
 }
 
 function learnV(){
