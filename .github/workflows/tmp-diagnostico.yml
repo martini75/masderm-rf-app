@@ -8,7 +8,8 @@ jobs:
       fail-fast: false
       matrix:
         codigo: [antes, despues]
-    runs-on: macos-15-intel
+        mac: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -30,9 +31,5 @@ jobs:
           print(next(x['udid'] for x in d[ios[-1]] if 'iPhone' in x['name']))")
           xcrun simctl bootstatus "$UDID" -b
           set -o pipefail
-          xcodebuild build-for-testing -project MasdermRF.xcodeproj -scheme MasdermRF -destination "id=$UDID" \
-            -derivedDataPath build/ui CODE_SIGNING_ALLOWED=NO | tee build/ui.log | grep -E "error:|\*\*"
-          xcrun simctl listapps "$UDID" | grep -q masdermrf || xcrun simctl install "$UDID" build/ui/Build/Products/Debug-iphonesimulator/MasdermRF.app
-          ci/pruebas_avisos.sh "$UDID"
-      - if: failure()
-        run: find ~/Library/Logs/DiagnosticReports -name 'MasdermRF-*.ips' -exec python3 ci/motivo_cierre.py {} +
+          xcodebuild test -project MasdermRF.xcodeproj -scheme MasdermRF -destination "id=$UDID" \
+            -only-testing:MasdermRFTests -derivedDataPath build/ui CODE_SIGNING_ALLOWED=NO | tee build/ui.log | grep -E "error:|Test Case|\*\*"
