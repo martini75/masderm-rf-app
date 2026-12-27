@@ -40,13 +40,15 @@ struct PlanRingsGrid: View {
     @Environment(\.brand) private var brand
     /// Todos los planes empezados, el actual primero.
     let plans: [Plan]
+    /// Días de tratamiento elegidos, para enseñar la rutina de cada plan.
+    let sessionDays: Set<Int>
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10, alignment: .top)], spacing: 18) {
             ForEach(PlanTemplate.all) { template in
                 let progress = PlanProgress(of: template.id, in: plans)
                 NavigationLink {
-                    PlanDetailView(template: template)
+                    PlanDetailView(template: template, sessionDays: sessionDays)
                 } label: {
                     VStack(spacing: 6) {
                         PlanRing(progress: progress).frame(width: 62, height: 62)
