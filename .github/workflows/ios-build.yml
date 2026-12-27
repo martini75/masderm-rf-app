@@ -137,7 +137,7 @@ jobs:
 
       - name: Motivo si la app se ha cerrado
         if: failure()
-        run: python3 ci/motivo_cierre.py ~/Library/Logs/DiagnosticReports/MasdermRF*.ips
+        run: find ~/Library/Logs/DiagnosticReports -name 'MasdermRF-*.ips' -exec python3 ci/motivo_cierre.py {} +
 
       - name: Sacar las capturas
         if: always()

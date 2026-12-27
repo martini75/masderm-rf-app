@@ -179,7 +179,7 @@ final class LaterTonightUITests: UITestCase {
 
 /// Abrir la app tocando un recordatorio. Los avisos los manda `ci/pruebas_avisos.sh` mientras corren las pruebas.
 final class OpenFromReminderUITests: UITestCase {
-    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
 
     private func allowReminders() {
         completeOnboarding()
