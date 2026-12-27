@@ -112,7 +112,7 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
 
     public init(id: PlanTemplateID, name: String, summary: String,
                 rotation: [SessionRecipe] = [], defaultWeekdays: Set<Int> = [1, 3, 5],
-                coolOnOtherDays: Bool = true, defaultWeeks: Int = 4, fixedLevel: Int? = nil,
+                coolOnOtherDays: Bool = true, defaultWeeks: Int = 12, fixedLevel: Int? = nil,
                 weeklyRoutine: [WeekRoutine] = [], focus: [FunctionFocus] = [], note: String? = nil,
                 recommendedWeeks: ClosedRange<Int>? = nil) {
         self.id = id
@@ -168,7 +168,7 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
 
     public static let all: [PlanTemplate] = [
         PlanTemplate(id: .official, name: "Oficial Masderm",
-                     summary: "El calendario de 4 semanas del manual: Sesión A lunes, miércoles y viernes en las semanas 1 y 3, Sesión B en las semanas 2 y 4, y COOL el resto de días.",
+                     summary: "El calendario del manual durante 12 semanas: Sesión A lunes, miércoles y viernes una semana, Sesión B la siguiente, y COOL el resto de días.",
                      rotation: [.officialA, .officialB]),
         PlanTemplate(id: .initiation, name: "Iniciación",
                      summary: "2 semanas en nivel 1 para que tu piel conozca las funciones poco a poco.",
@@ -196,7 +196,6 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
                      note: "Recomendado las 2 primeras semanas con el aparato."),
         PlanTemplate(id: .antiWrinkle, name: "Antiarrugas",
                      summary: "RF, IMPORT y EYE para las líneas de expresión, con EMS para tonificar.",
-                     defaultWeeks: 12,
                      weeklyRoutine: [WeekRoutine(days: [
                         // Rutina confirmada por Cristina el 18-12-2026 («Actualizar plan Antiarrugas»).
                         // RF, IMPORT y EYE juntos sumarían 12 minutos de radiofrecuencia y el manual
@@ -214,7 +213,6 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
                      recommendedWeeks: 8...12),
         PlanTemplate(id: .firmness, name: "Firmeza",
                      summary: "RF y EMS en cada sesión para una piel más firme y tonificada.",
-                     defaultWeeks: 12,
                      weeklyRoutine: [WeekRoutine(days: [
                         1: s("firmeza", "Firmeza", [.importing, .rf, .ems, .jaw, .cool]),
                         3: s("firmeza", "Firmeza", [.importing, .rf, .ems, .jaw, .cool]),
@@ -229,7 +227,6 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
                      recommendedWeeks: 8...12),
         PlanTemplate(id: .ovalAndNeck, name: "Óvalo facial",
                      summary: "JAW y EMS para definir mandíbula y papada, con RF para la firmeza.",
-                     defaultWeeks: 12,
                      weeklyRoutine: [WeekRoutine(days: [
                         // Distinto de Firmeza: JAW abre la sesión e IMPORT va al final (Cristina, 18-12-2026).
                         1: s("ovalo", "Óvalo facial", [.jaw, .rf, .ems, .importing, .cool]),
@@ -245,7 +242,6 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
                      recommendedWeeks: 8...12),
         PlanTemplate(id: .eyeContour, name: "Contorno de ojos",
                      summary: "Sesiones cortas centradas en el contorno de ojos.",
-                     defaultWeeks: 12,
                      weeklyRoutine: [WeekRoutine(days: [
                         1: s("ojos", "Contorno de ojos", [.importing, .eye, .cool]),
                         3: s("ojos", "Contorno de ojos", [.importing, .eye, .cool]),
@@ -259,7 +255,7 @@ public struct PlanTemplate: Sendable, Identifiable, Hashable {
                      recommendedWeeks: 8...12),
         PlanTemplate(id: .maintenance, name: "Mantenimiento",
                      summary: "2 sesiones a la semana para mantener resultados.",
-                     rotation: [.officialA, .officialB], defaultWeekdays: [2, 5], defaultWeeks: 8),
+                     rotation: [.officialA, .officialB], defaultWeekdays: [2, 5]),
         PlanTemplate(id: .coolOnly, name: "Solo COOL",
                      summary: "4 minutos de frío a diario. Sin radiofrecuencia ni EMS.",
                      defaultWeekdays: []),

@@ -82,13 +82,15 @@ struct CoralRing: View {
     @Environment(\.brand) private var brand
     let progress: Double
     let glow: Bool
+    var lineWidth: CGFloat = 14
+    var track: Color?
 
     var body: some View {
         ZStack {
-            Circle().stroke(brand.surfaceMuted, lineWidth: 14)
+            Circle().stroke(track ?? brand.surfaceMuted, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(brand.coral, style: StrokeStyle(lineWidth: 14, lineCap: .butt))
+                .stroke(brand.coral, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
                 .rotationEffect(.degrees(-90))
                 .shadow(color: glow ? brand.coral.opacity(0.7) : .clear, radius: 12)
         }

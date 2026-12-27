@@ -126,8 +126,11 @@ final class StoredPlan {
     var data: Data
     /// Última sesión pospuesta, para poder deshacerlo. Opcional para que SwiftData migre solo.
     var undoData: Data?
+    /// Falso en los planes creados cuando duraban menos de 12 semanas: `PlanLengthSync` los alarga una vez.
+    var hasFullLength: Bool = false
 
     init(plan: Plan) {
+        hasFullLength = true
         createdAt = .now
         data = (try? JSONEncoder().encode(plan)) ?? Data()
     }

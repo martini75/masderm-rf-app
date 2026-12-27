@@ -104,7 +104,7 @@ struct PlanEngineTests {
     }
 
     @Test func oficialSigueLaTablaDelManual() {
-        let plan = PlanEngine.generate(PlanRequest(template: .official, start: lunes))
+        let plan = PlanEngine.generate(PlanRequest(template: .official, start: lunes, weeks: 4))
         #expect(!plan.isDraft)
         #expect(plan.sessions.allSatisfy { !$0.isDraft })
         #expect(plan.sessions.count == 28)
@@ -182,7 +182,7 @@ struct PlanEngineTests {
     @Test func soloCoolNoTieneSesionesCompletas() {
         let plan = PlanEngine.generate(PlanRequest(template: .coolOnly, start: lunes))
         #expect(plan.fullSessionCount == 0)
-        #expect(plan.sessions.count == 28)
+        #expect(plan.sessions.count == 84)
     }
 
     @Test func contraindicacionBloqueaTodo() {

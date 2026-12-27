@@ -18,6 +18,8 @@ struct ProgressScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    SectionTitle("Tus planes")
+                    PlanRingsGrid(plans: plans.compactMap(\.plan))
                     if let plan = plans.first?.plan { planProgress(plan) }
 
                     SectionTitle("Minutos por función")
