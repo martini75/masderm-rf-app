@@ -25,6 +25,12 @@ struct PlanProgressTests {
         #expect(PlanProgress(of: id, in: [plan(id, done: target - 1)]).status == .active)
     }
 
+    @Test func mantenimientoSon3SesionesPorSemana() {
+        let plan = PlanEngine.generate(PlanRequest(template: .maintenance, start: lunes))
+        #expect(plan.fullSessionCount == 36)
+        #expect(Set(plan.sessions.filter(\.recipe.isFullSession).map(\.day.isoWeekday)) == [1, 3, 5])
+    }
+
     @Test func estados() {
         let plans = [plan(.firmness, done: 9), plan(.official, done: 3), plan(.eyeContour)]
         let firmeza = PlanProgress(of: .firmness, in: plans)
