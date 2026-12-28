@@ -220,6 +220,7 @@ final class ScreenTourUITests: UITestCase {
         app.cells.element(boundBy: 0).tap()
         sleep(1)
         screenshot("r5 sección del manual")
+        XCTAssertTrue(app.navigationBars.buttons.firstMatch.isHittable, "No se puede volver atrás")
 
         app.tabBars.buttons["Perfil"].tap()
         XCTAssertTrue(app.navigationBars["Perfil"].waitForExistence(timeout: 5))
@@ -231,6 +232,19 @@ final class ScreenTourUITests: UITestCase {
         XCTAssertTrue(app.buttons["Borrar todo"].waitForExistence(timeout: 5))
         sleep(1)
         screenshot("r7 confirmar borrado")
+
+        // Lo mismo sin la banda «Hay una versión nueva», que no vuelve a salir al cerrarla.
+        app.launch()
+        let closeBanner = app.buttons["Cerrar aviso"].firstMatch
+        if closeBanner.waitForExistence(timeout: 10) { closeBanner.tap() }
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Aprende"].waitForExistence(timeout: 60))
+        sleep(3)
+        app.tabBars.buttons["Aprende"].tap()
+        XCTAssertTrue(app.navigationBars["Aprende"].waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("r8 Aprende sin banda")
+        XCTAssertTrue(app.searchFields.firstMatch.isHittable, "El buscador del manual no está a la vista")
     }
 
     /// La cuenta atrás de la sesión sigue a la vista al salir de la app.
