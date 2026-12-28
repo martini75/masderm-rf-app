@@ -86,6 +86,65 @@ jobs:
           name: registros-compilacion
           path: build/*.log
 
+  anillos-temporal:
+    name: Anillos (temporal)
+    if: github.event_name != 'push'
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Elegir la última versión estable de Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Generar el proyecto y pasar las pruebas
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          mkdir -p build
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          ios = sorted((k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k])),
+                       key=lambda k: [int(n) for n in k.split('iOS-')[1].split('-')])
+          print(next(x['udid'] for x in d[ios[-1]] if 'iPhone' in x['name']))")
+          # El primer arranque del simulador tarda: se espera antes de probar.
+          xcrun simctl bootstatus "$UDID" -b
+          set -o pipefail
+          xcodebuild test \
+            -project MasdermRF.xcodeproj \
+            -scheme MasdermRF \
+            -destination "id=$UDID" \
+            -only-testing:MasdermRFUITests/SessionFlowUITests/testAnillosDeLosPlanes \
+            -derivedDataPath build/ui \
+            -resultBundlePath build/ui.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/ui.log | grep -E "error:|Test Case|TEST|\*\*"
+
+      - name: Motivo si la app se ha cerrado
+        if: failure()
+        run: find ~/Library/Logs/DiagnosticReports -name 'MasdermRF-*.ips' -exec python3 ci/motivo_cierre.py {} +
+
+      - name: Sacar las capturas
+        if: always()
+        run: xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/capturas || true
+
+      - name: Volcar capturas
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, base64
+          for t in json.load(open('build/capturas/manifest.json')):
+              for x in t['attachments']:
+                  n = x['suggestedHumanReadableName']
+                  if n[:2] != 'a1': continue
+                  subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','70','-Z','1600','build/capturas/'+x['exportedFileName'],'--out','/tmp/x.jpg'],check=True,stdout=subprocess.DEVNULL)
+                  b = base64.b64encode(open('/tmp/x.jpg','rb').read()).decode()
+                  for i in range(0,len(b),4000): print('IMG', n[:2], b[i:i+4000])
+          PY
+
   ui-tests:
     name: Pruebas de interfaz (simulador)
     if: github.event_name != 'push'
