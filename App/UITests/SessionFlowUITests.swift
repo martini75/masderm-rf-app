@@ -216,6 +216,7 @@ final class ScreenTourUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Aprende"].waitForExistence(timeout: 5))
         sleep(1)
         screenshot("r4 Aprende")
+        XCTAssertTrue(app.searchFields.firstMatch.isHittable, "El buscador del manual no está a la vista")
         app.cells.element(boundBy: 0).tap()
         sleep(1)
         screenshot("r5 sección del manual")
@@ -246,9 +247,14 @@ final class ScreenTourUITests: UITestCase {
         screenshot("l1 isla dinámica", wholeScreen: true)
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
-        sleep(1)
+        let progress = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Función 1 de'")).firstMatch
+        for _ in 0..<3 where !progress.exists {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).press(forDuration: 2)
+            _ = progress.waitForExistence(timeout: 3)
+        }
         screenshot("l2 isla ampliada", wholeScreen: true)
+        print("@@ISLA \(progress.exists)")
         XCUIDevice.shared.press(.home)
         sleep(2)
         // El centro de notificaciones enseña la Live Activity igual que la pantalla bloqueada.
@@ -256,6 +262,7 @@ final class ScreenTourUITests: UITestCase {
             .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)))
         sleep(2)
         screenshot("l3 pantalla bloqueada", wholeScreen: true)
+        print("@@BLOQUEADA \(progress.exists)")
     }
 }
 
