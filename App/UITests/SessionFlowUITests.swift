@@ -144,6 +144,21 @@ final class SessionFlowUITests: UITestCase {
         screenshot("a3 plan elegido sin empezar")
     }
 
+    /// El anillo de la semana se llena con las sesiones hechas y se cierra con 3.
+    func testAnilloDeLaSemana() {
+        let week = app.descendants(matching: .any)["today.week"].firstMatch
+        for (done, text) in [(1, "1 de 3 sesiones"), (3, "¡Semana completada!")] {
+            app.terminate()
+            app.launchArguments = app.launchArguments.filter { !$0.hasPrefix("-uitest-semana") && $0 != "-uitest-planes" }
+                + ["-uitest-planes", "-uitest-semana-\(done)"]
+            app.launch()
+            XCTAssertTrue(week.waitForExistence(timeout: 60))
+            XCTAssertTrue(week.label.contains(text), week.label)
+            sleep(1)
+            screenshot("s\(done) semana en Hoy")
+        }
+    }
+
     /// Posponer desde el calendario mueve la sesión y se puede deshacer.
     func testPosponerDesdeElCalendarioYDeshacer() {
         completeOnboarding()
