@@ -27,15 +27,15 @@ jobs:
 
   ios-build:
     name: Compilar la app (macOS)
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
-      - name: Elegir la última versión estable de Xcode
+      - name: Elegir Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: "27.2" # La misma que testflight.yml
 
       - name: Instalar XcodeGen y generar el proyecto
         run: |
@@ -149,27 +149,22 @@ jobs:
   ui-tests:
     name: Pruebas de interfaz (simulador)
     if: github.event_name != 'push'
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
-      - name: Elegir la última versión estable de Xcode
+      - name: Elegir Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: "27.2" # La misma que testflight.yml
 
       - name: Generar el proyecto y pasar las pruebas
         run: |
           brew install xcodegen
           xcodegen generate
           mkdir -p build
-          UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          d = json.load(sys.stdin)['devices']
-          ios = sorted((k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k])),
-                       key=lambda k: [int(n) for n in k.split('iOS-')[1].split('-')])
-          print(next(x['udid'] for x in d[ios[-1]] if 'iPhone' in x['name']))")
+          UDID=$(xcrun simctl list devices available -j | python3 ci/elegir_simulador.py)
           # El primer arranque del simulador tarda: se espera antes de probar.
           xcrun simctl bootstatus "$UDID" -b
           set -o pipefail

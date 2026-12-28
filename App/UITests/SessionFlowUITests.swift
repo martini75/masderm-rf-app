@@ -11,7 +11,7 @@ class UITestCase: XCTestCase {
         app.launch()
     }
 
-    fileprivate func completeOnboarding() {
+    fileprivate func completeOnboarding(capturing: Bool = false) {
         let name = app.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 60))
         let next = app.buttons["onboarding.next"]
@@ -30,7 +30,13 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(goal.exists)
         // El interruptor está en el borde derecho de la fila.
         goal.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        for _ in 0..<5 { app.buttons["onboarding.next"].tap() }
+        for step in 1...5 {
+            if capturing {
+                sleep(1)
+                screenshot("b\(step) bienvenida")
+            }
+            app.buttons["onboarding.next"].tap()
+        }
         XCTAssertTrue(app.tabBars.buttons["Hoy"].waitForExistence(timeout: 10))
     }
 
@@ -40,8 +46,9 @@ class UITestCase: XCTestCase {
         if alert.waitForExistence(timeout: 8) { alert.buttons.element(boundBy: allow ? 1 : 0).tap() }
     }
 
-    fileprivate func screenshot(_ name: String) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
+    /// Con `wholeScreen` sale también lo que pinta iOS fuera de la app (Live Activity, avisos).
+    fileprivate func screenshot(_ name: String, wholeScreen: Bool = false) {
+        let shot = XCTAttachment(screenshot: wholeScreen ? XCUIScreen.main.screenshot() : app.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
@@ -210,6 +217,93 @@ final class SessionFlowUITests: UITestCase {
         }
         XCTAssertTrue(app.buttons["Abrir los ajustes"].waitForExistence(timeout: 10))
         screenshot("t2 sin permiso")
+    }
+}
+
+/// Capturas de las pantallas que no recorren las demás pruebas, para comparar el aspecto
+/// al cambiar de versión de Xcode o de iOS.
+final class ScreenTourUITests: UITestCase {
+    func testRecorridoPorLasPantallas() {
+        completeOnboarding(capturing: true)
+        app.terminate()
+        app.launchArguments.append("-uitest-planes")
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Hoy"].waitForExistence(timeout: 60))
+        sleep(2)
+        screenshot("r1 Hoy")
+        app.swipeUp()
+        sleep(1)
+        screenshot("r2 Hoy abajo")
+
+        app.tabBars.buttons["Calendario"].tap()
+        sleep(1)
+        screenshot("r3 Calendario")
+
+        app.tabBars.buttons["Aprende"].tap()
+        XCTAssertTrue(app.navigationBars["Aprende"].waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("r4 Aprende")
+        XCTAssertTrue(app.searchFields.firstMatch.isHittable, "El buscador del manual no está a la vista")
+        app.cells.element(boundBy: 0).tap()
+        sleep(1)
+        screenshot("r5 sección del manual")
+        XCTAssertTrue(app.navigationBars.buttons.firstMatch.isHittable, "No se puede volver atrás")
+
+        app.tabBars.buttons["Perfil"].tap()
+        XCTAssertTrue(app.navigationBars["Perfil"].waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("r6 Perfil")
+        let delete = app.buttons["Borrar todos mis datos"]
+        for _ in 0..<5 where !delete.exists || !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        XCTAssertTrue(app.buttons["Borrar todo"].waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("r7 confirmar borrado")
+
+        // Lo mismo sin la banda «Hay una versión nueva», que no vuelve a salir al cerrarla.
+        app.launch()
+        let closeBanner = app.buttons["Cerrar aviso"].firstMatch
+        if closeBanner.waitForExistence(timeout: 10) { closeBanner.tap() }
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Aprende"].waitForExistence(timeout: 60))
+        sleep(3)
+        app.tabBars.buttons["Aprende"].tap()
+        XCTAssertTrue(app.navigationBars["Aprende"].waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("r8 Aprende sin banda")
+        XCTAssertTrue(app.searchFields.firstMatch.isHittable, "El buscador del manual no está a la vista")
+    }
+
+    /// La cuenta atrás de la sesión sigue a la vista al salir de la app.
+    func testLiveActivityAlSalirDeLaApp() {
+        completeOnboarding()
+        let start = app.buttons["today.start"]
+        (start.waitForExistence(timeout: 3) ? start : app.buttons["Hacer COOL"]).tap()
+        app.buttons["session.start"].tap()
+        dismissNotificationPrompt()
+        XCTAssertTrue(app.buttons["session.deviceOff"].waitForExistence(timeout: 5))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        screenshot("l1 isla dinámica", wholeScreen: true)
+
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let progress = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Función 1 de'")).firstMatch
+        for _ in 0..<3 where !progress.exists {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).press(forDuration: 2)
+            _ = progress.waitForExistence(timeout: 3)
+        }
+        screenshot("l2 isla ampliada", wholeScreen: true)
+        XCTAssertTrue(progress.exists, "La cuenta atrás no sale en la isla dinámica")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        // El centro de notificaciones enseña la Live Activity igual que la pantalla bloqueada.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)))
+        sleep(2)
+        screenshot("l3 pantalla bloqueada", wholeScreen: true)
+        XCTAssertTrue(progress.exists, "La cuenta atrás no sale en la pantalla bloqueada")
     }
 }
 
