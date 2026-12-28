@@ -81,20 +81,21 @@ struct MainTabView: View {
     private let updates = UpdateCenter.shared
 
     var body: some View {
-        TabView {
-            Tab("Hoy", systemImage: "sun.max") { TodayView() }
-            Tab("Calendario", systemImage: "calendar") { PlanCalendarView() }
-            Tab("Progreso", systemImage: "chart.line.uptrend.xyaxis") { ProgressScreen() }
-            Tab("Aprende", systemImage: "book") { LearnView() }
-            Tab("Perfil", systemImage: "person") { ProfileView() }
+        // La banda va encima y no como margen de las pestañas: así no tapa los títulos ni «Atrás».
+        VStack(spacing: 0) {
+            UpdateBanner(updates: updates)
+            TabView {
+                Tab("Hoy", systemImage: "sun.max") { TodayView() }
+                Tab("Calendario", systemImage: "calendar") { PlanCalendarView() }
+                Tab("Progreso", systemImage: "chart.line.uptrend.xyaxis") { ProgressScreen() }
+                Tab("Aprende", systemImage: "book") { LearnView() }
+                Tab("Perfil", systemImage: "person") { ProfileView() }
+            }
         }
+        .animation(.easeInOut, value: updates.showsReleaseBanner)
         .background { ReminderSync() }
         .background { OpenSessionSync() }
         .background { PlanLengthSync() }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            UpdateBanner(updates: updates)
-                .animation(.easeInOut, value: updates.showsReleaseBanner)
-        }
     }
 }
 

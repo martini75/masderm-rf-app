@@ -33,11 +33,6 @@ on:
         description: "Compilar y firmar sin subir nada a TestFlight (para probar cambios en la firma)"
         type: boolean
         default: false
-      mac:
-        description: "Mac de GitHub. Si macos-15 se queda en cola y se cancela, usar el Intel"
-        type: choice
-        options: [macos-15, macos-15-intel]
-        default: macos-15
 
 # Si llegan dos pushes seguidos, la subida en curso termina y la siguiente espera su turno.
 concurrency:
@@ -46,7 +41,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: ${{ inputs.solo_estado && 'ubuntu-latest' || inputs.mac || 'macos-15' }}
+    runs-on: ${{ inputs.solo_estado && 'ubuntu-latest' || 'xcode-27' }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     timeout-minutes: 60
@@ -76,7 +71,9 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         if: ${{ !inputs.solo_estado }}
         with:
-          xcode-version: latest-stable
+          # Apple exige el SDK de iOS 27 desde abril de 2027. Versión fija para que una versión
+          # preliminar (Release Candidate) del Mac de GitHub no compile lo que se publica.
+          xcode-version: "27.2"
 
       - name: Generar el proyecto
         if: ${{ !inputs.solo_estado }}

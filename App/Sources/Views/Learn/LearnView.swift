@@ -23,7 +23,8 @@ struct LearnView: View {
                 Section { LegalNotice() }
             }
             .listStyle(.plain)
-            .searchable(text: $query, prompt: "Buscar en el manual")
+            // Siempre a la vista: con el SDK de iOS 27 el buscador empieza escondido.
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar en el manual")
             .navigationTitle("Aprende")
             .navigationDestination(for: TutorialContent.Section.self) { TutorialSectionView(section: $0) }
             .navigationDestination(for: DeviceFunction.self) { FunctionDetailView(function: $0) }
