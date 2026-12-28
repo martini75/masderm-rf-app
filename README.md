@@ -14,7 +14,7 @@ xcodegen            # genera MasdermRF.xcodeproj a partir de project.yml
 open MasdermRF.xcodeproj
 ```
 
-Requisitos: Xcode 16 o posterior, iOS 18. Elige un simulador de iPhone y pulsa ⌘R.
+Requisitos: Xcode 27 o posterior; la app funciona desde iOS 18. Elige un simulador de iPhone y pulsa ⌘R.
 
 Sin Mac: GitHub Actions compila la app en la nube en cada push. Ver [docs/COMPILAR-EN-LA-NUBE.md](docs/COMPILAR-EN-LA-NUBE.md).
 Actualizaciones automáticas (contenido por aire, aviso de versión nueva y subida sola a TestFlight): [docs/ACTUALIZACIONES.md](docs/ACTUALIZACIONES.md).
