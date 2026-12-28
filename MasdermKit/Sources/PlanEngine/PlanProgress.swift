@@ -6,6 +6,8 @@ public struct PlanProgress: Hashable, Sendable, Identifiable {
     public var templateID: PlanTemplateID
     public var done: Int
     public var target: Int
+    /// Noches de solo COOL hechas con un plan de tratamiento. No llenan el anillo, pero se enseñan aparte.
+    public var coolNights: Int
     /// Es el plan que se está siguiendo ahora.
     public var isCurrent: Bool
 
@@ -25,6 +27,9 @@ public struct PlanProgress: Hashable, Sendable, Identifiable {
             plan.sessions.filter { $0.status == .done && ($0.recipe.isFullSession || id == .coolOnly) }.count
         }
         templateID = id
+        coolNights = id == .coolOnly ? 0 : plans.filter { $0.templateID == id }.reduce(0) { total, plan in
+            total + plan.sessions.filter { $0.status == .done && !$0.recipe.isFullSession }.count
+        }
         target = template.targetSessions
         isCurrent = plans.first?.templateID == id
         // Iniciación va en orden (semana 1, semana 2): al repetirla se empieza de cero.
@@ -56,15 +61,41 @@ public extension PlanEngine {
         let level = plan.sessions.lazy.flatMap(\.recipe.blocks).compactMap(\.level).first ?? 1
         let fresh = generate(PlanRequest(template: plan.templateID, start: plan.start, weekdays: weekdays,
                                          level: level, eligibility: eligibility))
-        guard fresh.end > plan.end else { return plan }
+        return append(fresh, to: plan, until: fresh.end, from: today)
+    }
+
+    /// Anota la primera noche en que se hace algo del plan. Si se configuró días antes, el final se retrasa
+    /// lo mismo, para que duren las semanas completas desde el día 1. Lo que ya tenía no cambia de sitio.
+    /// Iniciación solo cambia el día 1: sus dos semanas van en orden y no se pueden alargar por el final.
+    static func markStarted(_ plan: Plan, on night: LocalDay, weekdays: Set<Int>? = nil,
+                            eligibility: Eligibility = .init()) -> Plan {
+        var plan = plan
+        if let known = plan.startedOn {
+            plan.startedOn = min(known, night)
+            return plan
+        }
+        plan.startedOn = max(night, plan.start)
+        let delay = plan.start.days(to: night)
+        guard delay > 0, PlanTemplate.template(plan.templateID).canContinue else { return plan }
+        let end = plan.end.adding(days: delay)
+        let level = plan.sessions.lazy.flatMap(\.recipe.blocks).compactMap(\.level).first ?? 1
+        let weeks = (plan.start.days(to: end) + 7) / 7
+        let fresh = generate(PlanRequest(template: plan.templateID, start: plan.start, weeks: weeks,
+                                         weekdays: weekdays, level: level, eligibility: eligibility))
+        return append(fresh, to: plan, until: end, from: night)
+    }
+
+    /// Añade al final del plan las sesiones de `fresh` que caen después, sin tocar las que ya tenía.
+    private static func append(_ fresh: Plan, to plan: Plan, until end: LocalDay, from today: LocalDay) -> Plan {
+        guard end > plan.end else { return plan }
         var result = plan
-        for var s in fresh.sessions where s.day > plan.end && s.day >= today {
+        for var s in fresh.sessions where s.day > plan.end && s.day <= end && s.day >= today {
             if !RuleValidator.canSchedule(s.recipe, on: s.day, existing: result.sessions).isEmpty {
                 s.recipe = .coolOnly
             }
             result.sessions.append(s)
         }
-        result.end = fresh.end
+        result.end = end
         return result
     }
 }

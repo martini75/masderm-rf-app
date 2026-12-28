@@ -116,6 +116,13 @@ final class SessionFlowUITests: UITestCase {
         XCTAssertTrue(ring("initiation").label.contains("Completado"), ring("initiation").label)
         XCTAssertTrue(ring("official").label.contains("En pausa"), ring("official").label)
         XCTAssertTrue(ring("eyeContour").label.contains("Sin empezar"), ring("eyeContour").label)
+        let boxes = app.descendants(matching: .any).matching(identifier: "stat.box").allElementsBoundByIndex
+        XCTAssertEqual(boxes.count, 3)
+        XCTAssertEqual(boxes.first?.label, "31 días de 84")
+        XCTAssertEqual(boxes.last?.label, "11 de 36 sesiones")
+        for box in boxes { XCTAssertEqual(box.frame.height, boxes[0].frame.height, accuracy: 1) }
+        XCTAssertEqual(app.staticTexts["progress.elsewhere"].label, "Con otros planes llevas 20 sesiones de tratamiento.")
+        XCTAssertEqual(app.staticTexts["progress.cool"].label, "También has hecho 2 noches de COOL con este plan.")
         screenshot("a1 anillos en Progreso")
 
         app.tabBars.buttons["Calendario"].tap()
@@ -137,6 +144,26 @@ final class SessionFlowUITests: UITestCase {
         XCTAssertTrue(ring("official").waitForExistence(timeout: 5))
         XCTAssertTrue(ring("official").label.contains("En curso, 14 de 36"), ring("official").label)
         XCTAssertTrue(ring("firmness").label.contains("En pausa"), ring("firmness").label)
+        // La caja cuenta lo mismo que el anillo al retomar un plan.
+        XCTAssertTrue(app.descendants(matching: .any)["14 de 36 sesiones"].exists)
+        // Elegido, pero sin ninguna sesión hecha: todavía no cuenta días.
+        XCTAssertTrue(app.staticTexts["progress.notStarted"].exists)
+        screenshot("a3 plan elegido sin empezar")
+    }
+
+    /// El anillo de la semana se llena con las sesiones hechas y se cierra con 3.
+    func testAnilloDeLaSemana() {
+        let week = app.descendants(matching: .any)["today.week"].firstMatch
+        for (done, text) in [(1, "1 de 3 sesiones"), (3, "¡Semana completada!")] {
+            app.terminate()
+            app.launchArguments = app.launchArguments.filter { !$0.hasPrefix("-uitest-semana") && $0 != "-uitest-planes" }
+                + ["-uitest-planes", "-uitest-semana-\(done)"]
+            app.launch()
+            XCTAssertTrue(week.waitForExistence(timeout: 60))
+            XCTAssertTrue(week.label.contains(text), week.label)
+            sleep(1)
+            screenshot("s\(done) semana en Hoy")
+        }
     }
 
     /// Posponer desde el calendario mueve la sesión y se puede deshacer.

@@ -86,13 +86,15 @@ struct PlanCalendarView: View {
 
     private func stats(_ plan: Plan) -> some View {
         let today = LocalDay.tonight
+        // El cumplimiento empieza el día 1: lo que hubiera antes de empezar el plan no es un fallo.
+        let first = plan.startedOn ?? today
         // Una sesión pospuesta no cuenta como fallo: cuenta la noche a la que se ha movido.
-        let past = plan.sessions.filter { $0.day < today && $0.recipe.isFullSession && $0.status != .skipped }
+        let past = plan.sessions.filter { $0.day >= first && $0.day < today && $0.recipe.isFullSession && $0.status != .skipped }
         let done = past.filter { $0.status == .done }.count
         let pct = past.isEmpty ? 100 : done * 100 / past.count
-        return HStack(spacing: 12) {
-            statBox("\(streak(plan))", "racha de sesiones")
-            statBox("\(pct) %", "del plan cumplido")
+        return StatRow {
+            StatBox(value: "\(streak(plan))", label: "racha de sesiones")
+            StatBox(value: "\(pct) %", label: "del plan cumplido")
         }
     }
 
@@ -102,14 +104,6 @@ struct PlanCalendarView: View {
             if s.status == .done { count += 1 } else { break }
         }
         return count
-    }
-
-    private func statBox(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading) {
-            Text(value).font(brand.font(.title, weight: .light))
-            Text(label).font(brand.font(.caption)).foregroundStyle(brand.inkSecondary)
-        }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(brand.surfaceMuted)
     }
 
     // MARK: Mes

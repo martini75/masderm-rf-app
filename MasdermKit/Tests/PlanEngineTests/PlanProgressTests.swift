@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import PlanEngine
 
@@ -45,6 +46,8 @@ struct PlanProgressTests {
         var p = plan(.official)
         for i in p.sessions.indices where !p.sessions[i].recipe.isFullSession { p.sessions[i].status = .done }
         #expect(PlanProgress(of: .official, in: [p]).done == 0)
+        #expect(PlanProgress(of: .official, in: [p]).coolNights == 48)
+        #expect(PlanProgress(of: .coolOnly, in: [plan(.coolOnly, done: 3)]).coolNights == 0)
     }
 
     @Test func volverAUnPlanSumaLoHechoYSoloPideLoQueFalta() throws {
@@ -85,5 +88,85 @@ struct PlanProgressTests {
         for id in [PlanTemplateID.initiation, .firmness] {
             #expect(PlanEngine.extendToFullLength(plan(id), weekdays: [1, 3, 5], from: lunes) == plan(id))
         }
+    }
+
+    // MARK: Sesiones que el plan olvidaba
+
+    @Test func cambiarLosDiasConLaSesionDeHoyHechaNoLaOlvida() {
+        let hecho = plan(.official, done: 1)
+        let nuevo = PlanEngine.changeWeekdays([2, 4, 6], in: hecho, from: lunes)
+        #expect(nuevo.session(on: lunes)?.status == .done)
+        #expect(nuevo.sessions.filter { $0.day == lunes }.count == 1)
+        #expect(nuevo.session(on: lunes.adding(days: 1))?.recipe == .coolOnly)
+        #expect(RuleValidator.validate(schedule: nuevo.sessions).isEmpty)
+        #expect(PlanProgress(of: .official, in: [nuevo]).done == 1)
+    }
+
+    @Test func cambiarLosDiasConLaSesionPendienteLaRehace() {
+        let nuevo = PlanEngine.changeWeekdays([2, 4, 6], in: plan(.official), from: lunes)
+        #expect(nuevo.session(on: lunes)?.recipe == .coolOnly)
+        #expect(nuevo.session(on: lunes.adding(days: 1))?.recipe.isFullSession == true)
+    }
+
+    @Test func recuperaDelHistorialUnaSesionOlvidada() {
+        // El domingo hizo una sesión y el plan rehecho tiene ahí solo COOL y sesión el lunes siguiente.
+        let domingo = lunes.adding(days: 6)
+        let p = PlanEngine.restoreDone(.officialA, on: domingo, in: plan(.official))
+        #expect(p.session(on: domingo)?.status == .done)
+        #expect(PlanProgress(of: .official, in: [p]).done == 1)
+        #expect(p.session(on: domingo.adding(days: 1))?.recipe == .coolOnly)
+        #expect(RuleValidator.validate(schedule: p.sessions).isEmpty)
+        #expect(PlanEngine.restoreDone(.officialA, on: domingo, in: p) == p)
+    }
+
+    @Test func noRecuperaDosVecesNiCuentaElCool() {
+        let hecho = plan(.official, done: 1)
+        #expect(PlanEngine.restoreDone(.officialA, on: lunes, in: hecho) == hecho)
+        #expect(PlanEngine.restoreDone(.coolOnly, on: lunes.adding(days: 1), in: hecho) == hecho)
+        // Una sesión recuperada otra noche deja esa noche aplazada: no se cuenta otra vez.
+        let recuperada = PlanEngine.complete(lunes, on: lunes.adding(days: 1), in: plan(.official))
+        #expect(PlanEngine.restoreDone(.officialA, on: lunes.adding(days: 1), in: recuperada) == recuperada)
+    }
+
+    // MARK: Día 1
+
+    @Test func sinEmpezarNoCuentaDias() {
+        let p = plan(.official)
+        #expect(p.dayNumber(on: lunes.adding(days: 5)) == nil)
+        #expect(p.dayCount == 84)
+    }
+
+    @Test(arguments: [PlanTemplateID.official, .firmness, .maintenance, .coolOnly])
+    func elDia1EsElPrimeroHechoYDuraSusSemanasCompletas(_ id: PlanTemplateID) {
+        let antes = plan(id)
+        let jueves = lunes.adding(days: 3)
+        let p = PlanEngine.markStarted(antes, on: jueves, weekdays: [1, 3, 5])
+        #expect(p.dayNumber(on: jueves) == 1)
+        #expect(p.dayNumber(on: jueves.adding(days: 7)) == 8)
+        #expect(p.dayCount == 84)
+        #expect(Array(p.sessions.prefix(antes.sessions.count)) == antes.sessions)
+        #expect(p.sessions.filter { $0.day >= jueves && ($0.recipe.isFullSession || id == .coolOnly) }.count
+                == PlanTemplate.template(id).targetSessions)
+        #expect(RuleValidator.validate(schedule: p.sessions).isEmpty)
+        #expect(PlanEngine.markStarted(p, on: jueves.adding(days: 1)) == p)
+    }
+
+    @Test func empezarElMismoDiaNoCambiaElCalendario() {
+        var igual = PlanEngine.markStarted(plan(.official), on: lunes)
+        #expect(igual.startedOn == lunes)
+        igual.startedOn = nil
+        #expect(igual == plan(.official))
+    }
+
+    @Test func iniciacionEmpezadaTardeConservaSuCalendario() {
+        let p = PlanEngine.markStarted(plan(.initiation), on: lunes.adding(days: 2))
+        #expect(p.sessions == plan(.initiation).sessions && p.end == plan(.initiation).end)
+        #expect(p.dayNumber(on: lunes.adding(days: 2)) == 1)
+    }
+
+    @Test func losPlanesGuardadosSinDia1SeLeen() throws {
+        let data = try JSONEncoder().encode(plan(.official))
+        #expect(!String(decoding: data, as: UTF8.self).contains("startedOn"))
+        #expect(try JSONDecoder().decode(Plan.self, from: data).startedOn == nil)
     }
 }

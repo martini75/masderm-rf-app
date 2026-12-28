@@ -137,7 +137,7 @@ public enum PlanEngine {
         return Plan(templateID: template.id, start: request.start, end: end, sessions: sessions, isDraft: isDraft)
     }
 
-    /// La usuaria cambia sus días de tratamiento con el plan ya empezado. Lo hecho hasta ayer
+    /// La usuaria cambia sus días de tratamiento con el plan ya empezado. Lo ya hecho
     /// se queda como está; desde `today` el plan se rehace con los días nuevos, sin mover el
     /// inicio ni el final. Si la primera sesión nueva caería justo después de una ya hecha,
     /// ese día pasa a COOL para respetar las noches alternas.
@@ -148,8 +148,10 @@ public enum PlanEngine {
         let weeks = (plan.start.days(to: plan.end) + 1 + 6) / 7 + 1
         let fresh = generate(PlanRequest(template: plan.templateID, start: plan.start, weeks: weeks,
                                          weekdays: weekdays, level: level, eligibility: eligibility))
-        var sessions = plan.sessions.filter { $0.day < today }
-        for var s in fresh.sessions where s.day >= today && s.day <= plan.end {
+        // La de esta noche también se conserva si ya está hecha.
+        var sessions = plan.sessions.filter { $0.day < today || ($0.day == today && $0.status == .done) }
+        let firstNew = sessions.last?.day == today ? today.adding(days: 1) : today
+        for var s in fresh.sessions where s.day >= firstNew && s.day <= plan.end {
             if !RuleValidator.canSchedule(s.recipe, on: s.day, existing: sessions).isEmpty {
                 s.recipe = .coolOnly
             }

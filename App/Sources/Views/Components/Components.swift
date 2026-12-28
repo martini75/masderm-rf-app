@@ -98,6 +98,36 @@ struct CoralRing: View {
     }
 }
 
+/// Fila de cajas con la misma altura: todas crecen hasta la más alta, también con letra grande.
+struct StatRow<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 12) { content }
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Caja con una cifra y su explicación. Va dentro de `StatRow`.
+struct StatBox: View {
+    @Environment(\.brand) private var brand
+    let value: String
+    let label: String
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(value).font(brand.font(.title, weight: .light))
+            Text(label).font(brand.font(.caption)).foregroundStyle(brand.inkSecondary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(brand.surfaceMuted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(value) \(label)")
+        .accessibilityIdentifier("stat.box")
+    }
+}
+
 struct DayKindLegend: View {
     @Environment(\.brand) private var brand
     var body: some View {

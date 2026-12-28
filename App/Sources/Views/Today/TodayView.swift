@@ -29,6 +29,10 @@ struct TodayView: View {
     private var performed: [PerformedSession] {
         logs.map(\.performed) + (open.map { [$0.performed(at: .now)] } ?? [])
     }
+    /// Solo lo registrado: una sesión a medias llena su tramo al terminarla o registrarla.
+    private var week: WeekProgress? {
+        plan.map { WeekProgress(plan: $0, performed: logs.map(\.performed), tonight: today) }
+    }
     /// De madrugada `today` todavía es la noche de ayer.
     private var isPastMidnight: Bool { today < LocalDay(.now) }
     private var missed: [ScheduledSession] {
@@ -51,6 +55,11 @@ struct TodayView: View {
 
                     if let block = profile?.eligibility.blocks(today) {
                         notice(block.description)
+                    }
+
+                    if let week, week.target > 0 {
+                        SectionTitle("Tu semana")
+                        WeekCard(week: week, tonight: today)
                     }
 
                     SectionTitle("Hoy")

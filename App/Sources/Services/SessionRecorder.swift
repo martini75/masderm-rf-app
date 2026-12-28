@@ -38,6 +38,29 @@ enum SessionRecorder {
         discard(in: context)
     }
 
+    /// Recupera en el plan actual las sesiones del historial que había olvidado (antes pasaba al cambiar los
+    /// días la misma noche) y anota su día 1 si falta. Solo mira las registradas después de elegir este plan:
+    /// las de antes son del anterior.
+    static func repairPlan(in context: ModelContext) {
+        let latest = FetchDescriptor<StoredPlan>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        // Un plan de los cortos se alarga primero (`PlanLengthSync`); esto queda para la siguiente vez.
+        guard let stored = (try? context.fetch(latest))?.first, stored.hasFullLength, let plan = stored.plan else { return }
+        let profile = (try? context.fetch(FetchDescriptor<UserProfile>()))?.first
+        let eligibility = profile?.eligibility ?? .init()
+        let logs = (try? context.fetch(FetchDescriptor<SessionLog>(sortBy: [SortDescriptor(\.date)]))) ?? []
+        var repaired = logs.filter { $0.date >= stored.createdAt }.reduce(plan) {
+            PlanEngine.restoreDone($1.appliedRecipe, on: .night(of: $1.date), in: $0, eligibility: eligibility)
+        }
+        // Los planes empezados antes de que se guardara el día 1.
+        if repaired.startedOn == nil, let first = repaired.sessions.first(where: { $0.status == .done })?.day {
+            repaired = PlanEngine.markStarted(repaired, on: first, weekdays: profile.map { Set($0.preferredWeekdays) },
+                                              eligibility: eligibility)
+        }
+        guard repaired != plan else { return }
+        stored.plan = repaired
+        try? context.save()
+    }
+
     private static func openSessions(_ context: ModelContext) -> [OpenSession] {
         (try? context.fetch(FetchDescriptor<OpenSession>())) ?? []
     }
@@ -74,8 +97,13 @@ enum SessionRecorder {
             // Cuenta la noche en que se empezó, aunque se guarde pasada la hora de corte.
             let night = LocalDay.night(of: date)
             if let planDay {
-                let eligibility = (try? context.fetch(FetchDescriptor<UserProfile>()))?.first?.eligibility ?? .init()
+                let profile = (try? context.fetch(FetchDescriptor<UserProfile>()))?.first
+                let eligibility = profile?.eligibility ?? .init()
                 plan = PlanEngine.complete(planDay, on: night, in: plan, eligibility: eligibility)
+                if plan.sessions.contains(where: { $0.day == planDay && $0.status == .done }) {
+                    plan = PlanEngine.markStarted(plan, on: night, weekdays: profile.map { Set($0.preferredWeekdays) },
+                                                  eligibility: eligibility)
+                }
             }
             if feedback.hasIrritation {
                 plan = PlanEngine.pauseForIrritation(from: night.adding(days: 1), in: plan)
@@ -90,7 +118,7 @@ extension SessionRecipe {
     var usualLevel: Int { blocks.compactMap(\.level).first ?? 1 }
 }
 
-/// Vista invisible que registra las sesiones a medias que ya no se pueden retomar.
+/// Vista invisible que registra las sesiones a medias que ya no se pueden retomar y las que el plan olvidó.
 struct OpenSessionSync: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var context
@@ -100,7 +128,9 @@ struct OpenSessionSync: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
             .task(id: scenePhase) {
-                if scenePhase == .active, !SessionRecorder.isPlaying { SessionRecorder.closeExpired(in: context) }
+                guard scenePhase == .active, !SessionRecorder.isPlaying else { return }
+                SessionRecorder.closeExpired(in: context)
+                SessionRecorder.repairPlan(in: context)
             }
     }
 }
