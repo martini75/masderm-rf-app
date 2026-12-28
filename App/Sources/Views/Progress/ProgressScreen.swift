@@ -103,7 +103,9 @@ struct ProgressScreen: View {
             }
             ProgressView(value: Double(day), total: Double(max(totalDays, 1))).tint(brand.coral)
             if day == 0 {
-                Text("Aún no has empezado este plan. El día 1 será la primera noche que hagas lo que toca.")
+                Text(progress.done > 0
+                     ? "Aún no has retomado este plan. Los días contarán desde la primera noche que hagas lo que toca."
+                     : "Aún no has empezado este plan. El día 1 será la primera noche que hagas lo que toca.")
                     .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
                     .accessibilityIdentifier("progress.notStarted")
             }
