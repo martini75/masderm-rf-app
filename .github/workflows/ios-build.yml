@@ -139,7 +139,7 @@ jobs:
           for t in json.load(open('build/capturas/manifest.json')):
               for x in t['attachments']:
                   n = x['suggestedHumanReadableName']
-                  if n[:2] != 'a1': continue
+                  if n[:2] not in ('a1','a3'): continue
                   subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','70','-Z','1600','build/capturas/'+x['exportedFileName'],'--out','/tmp/x.jpg'],check=True,stdout=subprocess.DEVNULL)
                   b = base64.b64encode(open('/tmp/x.jpg','rb').read()).decode()
                   for i in range(0,len(b),4000): print('IMG', n[:2], b[i:i+4000])

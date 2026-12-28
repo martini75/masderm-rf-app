@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import PlanEngine
 
@@ -125,5 +126,47 @@ struct PlanProgressTests {
         // Una sesión recuperada otra noche deja esa noche aplazada: no se cuenta otra vez.
         let recuperada = PlanEngine.complete(lunes, on: lunes.adding(days: 1), in: plan(.official))
         #expect(PlanEngine.restoreDone(.officialA, on: lunes.adding(days: 1), in: recuperada) == recuperada)
+    }
+
+    // MARK: Día 1
+
+    @Test func sinEmpezarNoCuentaDias() {
+        let p = plan(.official)
+        #expect(p.dayNumber(on: lunes.adding(days: 5)) == nil)
+        #expect(p.dayCount == 84)
+    }
+
+    @Test(arguments: [PlanTemplateID.official, .firmness, .maintenance, .coolOnly])
+    func elDia1EsElPrimeroHechoYDuraSusSemanasCompletas(_ id: PlanTemplateID) {
+        let antes = plan(id)
+        let jueves = lunes.adding(days: 3)
+        let p = PlanEngine.markStarted(antes, on: jueves, weekdays: [1, 3, 5])
+        #expect(p.dayNumber(on: jueves) == 1)
+        #expect(p.dayNumber(on: jueves.adding(days: 7)) == 8)
+        #expect(p.dayCount == 84)
+        #expect(Array(p.sessions.prefix(antes.sessions.count)) == antes.sessions)
+        #expect(p.sessions.filter { $0.day >= jueves && ($0.recipe.isFullSession || id == .coolOnly) }.count
+                == PlanTemplate.template(id).targetSessions)
+        #expect(RuleValidator.validate(schedule: p.sessions).isEmpty)
+        #expect(PlanEngine.markStarted(p, on: jueves.adding(days: 1)) == p)
+    }
+
+    @Test func empezarElMismoDiaNoCambiaElCalendario() {
+        var igual = PlanEngine.markStarted(plan(.official), on: lunes)
+        #expect(igual.startedOn == lunes)
+        igual.startedOn = nil
+        #expect(igual == plan(.official))
+    }
+
+    @Test func iniciacionEmpezadaTardeConservaSuCalendario() {
+        let p = PlanEngine.markStarted(plan(.initiation), on: lunes.adding(days: 2))
+        #expect(p.sessions == plan(.initiation).sessions && p.end == plan(.initiation).end)
+        #expect(p.dayNumber(on: lunes.adding(days: 2)) == 1)
+    }
+
+    @Test func losPlanesGuardadosSinDia1SeLeen() throws {
+        let data = try JSONEncoder().encode(plan(.official))
+        #expect(!String(decoding: data, as: UTF8.self).contains("startedOn"))
+        #expect(try JSONDecoder().decode(Plan.self, from: data).startedOn == nil)
     }
 }

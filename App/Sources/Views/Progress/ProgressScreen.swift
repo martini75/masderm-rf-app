@@ -82,12 +82,11 @@ struct ProgressScreen: View {
         }
     }
 
-    /// Días que lleva con el plan actual. Cambiar de plan empieza la cuenta de nuevo.
+    /// Días que lleva con el plan actual, desde la primera noche en que hizo algo de él (no desde que lo eligió).
     private func planProgress(_ plan: Plan) -> some View {
         let template = PlanTemplate.template(plan.templateID)
-        let today = LocalDay.tonight
-        let totalDays = plan.start.days(to: plan.end) + 1
-        let day = min(max(plan.start.days(to: today) + 1, 0), totalDays)
+        let totalDays = plan.dayCount
+        let day = plan.dayNumber(on: .tonight) ?? 0
         // Lo mismo que cuenta el anillo: también lo hecho si el plan se dejó y se ha retomado.
         let started = plans.compactMap(\.plan)
         let progress = PlanProgress(of: plan.templateID, in: started)
@@ -99,10 +98,15 @@ struct ProgressScreen: View {
             Text(template.name).font(brand.font(.headline, weight: .semibold))
             StatRow {
                 StatBox(value: day == 0 ? "—" : "\(day)", label: day == 1 ? "día de \(totalDays)" : "días de \(totalDays)")
-                StatBox(value: "\(max(1, (day + 6) / 7))", label: "semana de \((totalDays + 6) / 7)")
+                StatBox(value: day == 0 ? "—" : "\((day + 6) / 7)", label: "semana de \((totalDays + 6) / 7)")
                 StatBox(value: "\(progress.done)", label: "de \(progress.target) sesiones")
             }
             ProgressView(value: Double(day), total: Double(max(totalDays, 1))).tint(brand.coral)
+            if day == 0 {
+                Text("Aún no has empezado este plan. El día 1 será la primera noche que hagas lo que toca.")
+                    .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                    .accessibilityIdentifier("progress.notStarted")
+            }
             if progress.coolNights > 0 {
                 Text(progress.coolNights == 1 ? "También has hecho 1 noche de COOL con este plan."
                                               : "También has hecho \(progress.coolNights) noches de COOL con este plan.")

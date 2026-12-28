@@ -111,6 +111,7 @@ final class SessionFlowUITests: UITestCase {
         XCTAssertTrue(ring("eyeContour").label.contains("Sin empezar"), ring("eyeContour").label)
         let boxes = app.descendants(matching: .any).matching(identifier: "stat.box").allElementsBoundByIndex
         XCTAssertEqual(boxes.count, 3)
+        XCTAssertEqual(boxes.first?.label, "31 días de 84")
         XCTAssertEqual(boxes.last?.label, "11 de 36 sesiones")
         for box in boxes { XCTAssertEqual(box.frame.height, boxes[0].frame.height, accuracy: 1) }
         XCTAssertEqual(app.staticTexts["progress.elsewhere"].label, "Con otros planes llevas 20 sesiones de tratamiento.")
@@ -138,6 +139,9 @@ final class SessionFlowUITests: UITestCase {
         XCTAssertTrue(ring("firmness").label.contains("En pausa"), ring("firmness").label)
         // La caja cuenta lo mismo que el anillo al retomar un plan.
         XCTAssertTrue(app.descendants(matching: .any)["14 de 36 sesiones"].exists)
+        // Elegido, pero sin ninguna sesión hecha: todavía no cuenta días.
+        XCTAssertTrue(app.staticTexts["progress.notStarted"].exists)
+        screenshot("a3 plan elegido sin empezar")
     }
 
     /// Posponer desde el calendario mueve la sesión y se puede deshacer.
