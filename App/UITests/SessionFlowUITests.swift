@@ -254,7 +254,7 @@ final class ScreenTourUITests: UITestCase {
             _ = progress.waitForExistence(timeout: 3)
         }
         screenshot("l2 isla ampliada", wholeScreen: true)
-        print("@@ISLA \(progress.exists)")
+        XCTAssertTrue(progress.exists, "La cuenta atrás no sale en la isla dinámica")
         XCUIDevice.shared.press(.home)
         sleep(2)
         // El centro de notificaciones enseña la Live Activity igual que la pantalla bloqueada.
@@ -262,7 +262,7 @@ final class ScreenTourUITests: UITestCase {
             .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)))
         sleep(2)
         screenshot("l3 pantalla bloqueada", wholeScreen: true)
-        print("@@BLOQUEADA \(progress.exists)")
+        XCTAssertTrue(progress.exists, "La cuenta atrás no sale en la pantalla bloqueada")
     }
 }
 
