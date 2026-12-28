@@ -6,6 +6,8 @@ public struct PlanProgress: Hashable, Sendable, Identifiable {
     public var templateID: PlanTemplateID
     public var done: Int
     public var target: Int
+    /// Noches de solo COOL hechas con un plan de tratamiento. No llenan el anillo, pero se enseñan aparte.
+    public var coolNights: Int
     /// Es el plan que se está siguiendo ahora.
     public var isCurrent: Bool
 
@@ -25,6 +27,9 @@ public struct PlanProgress: Hashable, Sendable, Identifiable {
             plan.sessions.filter { $0.status == .done && ($0.recipe.isFullSession || id == .coolOnly) }.count
         }
         templateID = id
+        coolNights = id == .coolOnly ? 0 : plans.filter { $0.templateID == id }.reduce(0) { total, plan in
+            total + plan.sessions.filter { $0.status == .done && !$0.recipe.isFullSession }.count
+        }
         target = template.targetSessions
         isCurrent = plans.first?.templateID == id
         // Iniciación va en orden (semana 1, semana 2): al repetirla se empieza de cero.

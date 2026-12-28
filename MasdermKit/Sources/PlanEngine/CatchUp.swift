@@ -64,8 +64,28 @@ public extension PlanEngine {
         guard let i = plan.sessions.firstIndex(where: { $0.day == day && $0.status == .planned }) else { return plan }
         plan.sessions[i].status = .done
         guard day < night else { return plan }
+        return clear([(night, .skipped), (night.adding(days: 1), .planned)], in: plan, eligibility: eligibility)
+    }
 
-        for (affected, status) in [(night, SessionStatus.skipped), (night.adding(days: 1), .planned)] {
+    /// Recupera una sesión registrada la noche `night` que el plan había olvidado: si esa noche sigue
+    /// como pendiente, no se marcó al registrarla. Si ya está marcada o aplazada, no cambia nada.
+    static func restoreDone(_ recipe: SessionRecipe, on night: LocalDay, in plan: Plan,
+                            eligibility: Eligibility = .init()) -> Plan {
+        guard recipe.isFullSession,
+              let i = plan.sessions.firstIndex(where: { $0.day == night && $0.status == .planned }) else { return plan }
+        var plan = plan
+        let planned = plan.sessions[i]
+        plan.sessions[i].recipe = recipe
+        plan.sessions[i].status = .done
+        // El plan se rehízo sin contar con ella: la noche siguiente queda solo con COOL.
+        guard !planned.recipe.isFullSession else { return plan }
+        return clear([(night.adding(days: 1), .planned)], in: plan, eligibility: eligibility)
+    }
+
+    /// Deja libres de sesión completa esas noches y corre lo que tuvieran a los siguientes huecos.
+    private static func clear(_ nights: [(LocalDay, SessionStatus)], in plan: Plan, eligibility: Eligibility) -> Plan {
+        var plan = plan
+        for (affected, status) in nights {
             guard let j = plan.sessions.firstIndex(where: { $0.day == affected && $0.status == .planned }) else { continue }
             let displaced = plan.sessions[j]
             plan.sessions[j].status = status

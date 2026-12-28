@@ -109,6 +109,12 @@ final class SessionFlowUITests: UITestCase {
         XCTAssertTrue(ring("initiation").label.contains("Completado"), ring("initiation").label)
         XCTAssertTrue(ring("official").label.contains("En pausa"), ring("official").label)
         XCTAssertTrue(ring("eyeContour").label.contains("Sin empezar"), ring("eyeContour").label)
+        let boxes = app.descendants(matching: .any).matching(identifier: "stat.box").allElementsBoundByIndex
+        XCTAssertEqual(boxes.count, 3)
+        XCTAssertEqual(boxes.last?.label, "11 de 36 sesiones")
+        for box in boxes { XCTAssertEqual(box.frame.height, boxes[0].frame.height, accuracy: 1) }
+        XCTAssertEqual(app.staticTexts["progress.elsewhere"].label, "Con otros planes llevas 20 sesiones de tratamiento.")
+        XCTAssertEqual(app.staticTexts["progress.cool"].label, "También has hecho 2 noches de COOL con este plan.")
         screenshot("a1 anillos en Progreso")
 
         app.tabBars.buttons["Calendario"].tap()
@@ -130,6 +136,8 @@ final class SessionFlowUITests: UITestCase {
         XCTAssertTrue(ring("official").waitForExistence(timeout: 5))
         XCTAssertTrue(ring("official").label.contains("En curso, 14 de 36"), ring("official").label)
         XCTAssertTrue(ring("firmness").label.contains("En pausa"), ring("firmness").label)
+        // La caja cuenta lo mismo que el anillo al retomar un plan.
+        XCTAssertTrue(app.descendants(matching: .any)["14 de 36 sesiones"].exists)
     }
 
     /// Posponer desde el calendario mueve la sesión y se puede deshacer.

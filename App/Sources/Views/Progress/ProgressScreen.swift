@@ -88,29 +88,38 @@ struct ProgressScreen: View {
         let today = LocalDay.tonight
         let totalDays = plan.start.days(to: plan.end) + 1
         let day = min(max(plan.start.days(to: today) + 1, 0), totalDays)
-        let done = plan.sessions.filter { $0.status == .done && $0.recipe.isFullSession }.count
+        // Lo mismo que cuenta el anillo: también lo hecho si el plan se dejó y se ha retomado.
+        let started = plans.compactMap(\.plan)
+        let progress = PlanProgress(of: plan.templateID, in: started)
+        let elsewhere = PlanTemplateID.allCases
+            .filter { $0 != plan.templateID && $0 != .coolOnly }
+            .reduce(0) { $0 + PlanProgress(of: $1, in: started).done }
         return VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Días con tu plan")
             Text(template.name).font(brand.font(.headline, weight: .semibold))
-            HStack(spacing: 12) {
-                statBox(day == 0 ? "—" : "\(day)", day == 1 ? "día de \(totalDays)" : "días de \(totalDays)")
-                statBox("\(max(1, (day + 6) / 7))", "semana de \((totalDays + 6) / 7)")
-                statBox("\(done)", done == 1 ? "sesión hecha" : "sesiones hechas")
+            StatRow {
+                StatBox(value: day == 0 ? "—" : "\(day)", label: day == 1 ? "día de \(totalDays)" : "días de \(totalDays)")
+                StatBox(value: "\(max(1, (day + 6) / 7))", label: "semana de \((totalDays + 6) / 7)")
+                StatBox(value: "\(progress.done)", label: "de \(progress.target) sesiones")
             }
             ProgressView(value: Double(day), total: Double(max(totalDays, 1))).tint(brand.coral)
+            if progress.coolNights > 0 {
+                Text(progress.coolNights == 1 ? "También has hecho 1 noche de COOL con este plan."
+                                              : "También has hecho \(progress.coolNights) noches de COOL con este plan.")
+                    .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                    .accessibilityIdentifier("progress.cool")
+            }
+            if elsewhere > 0 {
+                Text(elsewhere == 1 ? "Con otros planes llevas 1 sesión de tratamiento."
+                                    : "Con otros planes llevas \(elsewhere) sesiones de tratamiento.")
+                    .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
+                    .accessibilityIdentifier("progress.elsewhere")
+            }
             if let weeks = template.recommendedWeeks {
                 Text("Para obtener mejores resultados, mantén el plan entre \(weeks.lowerBound) y \(weeks.upperBound) semanas.")
                     .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
             }
         }
-    }
-
-    private func statBox(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading) {
-            Text(value).font(brand.font(.title, weight: .light))
-            Text(label).font(brand.font(.caption)).foregroundStyle(brand.inkSecondary)
-        }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(brand.surfaceMuted)
     }
 
     private struct FunctionMinutes: Identifiable {

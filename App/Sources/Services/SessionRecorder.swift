@@ -38,6 +38,21 @@ enum SessionRecorder {
         discard(in: context)
     }
 
+    /// Recupera en el plan actual las sesiones del historial que había olvidado (antes pasaba al cambiar los
+    /// días la misma noche). Solo las registradas con este plan ya empezado: las de antes son del anterior.
+    static func restoreForgotten(in context: ModelContext) {
+        let latest = FetchDescriptor<StoredPlan>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        guard let stored = (try? context.fetch(latest))?.first, let plan = stored.plan else { return }
+        let eligibility = (try? context.fetch(FetchDescriptor<UserProfile>()))?.first?.eligibility ?? .init()
+        let logs = (try? context.fetch(FetchDescriptor<SessionLog>(sortBy: [SortDescriptor(\.date)]))) ?? []
+        let repaired = logs.filter { $0.date >= stored.createdAt }.reduce(plan) {
+            PlanEngine.restoreDone($1.appliedRecipe, on: .night(of: $1.date), in: $0, eligibility: eligibility)
+        }
+        guard repaired != plan else { return }
+        stored.plan = repaired
+        try? context.save()
+    }
+
     private static func openSessions(_ context: ModelContext) -> [OpenSession] {
         (try? context.fetch(FetchDescriptor<OpenSession>())) ?? []
     }
@@ -90,7 +105,7 @@ extension SessionRecipe {
     var usualLevel: Int { blocks.compactMap(\.level).first ?? 1 }
 }
 
-/// Vista invisible que registra las sesiones a medias que ya no se pueden retomar.
+/// Vista invisible que registra las sesiones a medias que ya no se pueden retomar y las que el plan olvidó.
 struct OpenSessionSync: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var context
@@ -100,7 +115,9 @@ struct OpenSessionSync: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
             .task(id: scenePhase) {
-                if scenePhase == .active, !SessionRecorder.isPlaying { SessionRecorder.closeExpired(in: context) }
+                guard scenePhase == .active, !SessionRecorder.isPlaying else { return }
+                SessionRecorder.closeExpired(in: context)
+                SessionRecorder.restoreForgotten(in: context)
             }
     }
 }

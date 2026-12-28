@@ -72,7 +72,7 @@ struct PlanRingsGrid: View {
                 .accessibilityIdentifier("plan.ring.\(template.id.rawValue)")
             }
         }
-        Text("Cada sesión de tu plan llena un poco su anillo. Si cambias de plan, lo hecho se guarda.")
+        Text("Cada sesión de tratamiento llena un poco el anillo de su plan; las noches de COOL se apuntan aparte. Si cambias de plan, lo hecho se guarda en su anillo.")
             .font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
     }
 }

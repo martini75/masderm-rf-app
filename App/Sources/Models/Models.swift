@@ -195,6 +195,11 @@ final class SessionLog {
     var isPartial: Bool { totalSeconds < plannedSeconds }
     var hasIrritation: Bool { redness || heat || itching }
 
+    /// Lo que se aplicó de verdad, como sesión del plan.
+    var appliedRecipe: SessionRecipe {
+        SessionRecipe(id: recipeID, name: recipeName, blocks: runs.map { SessionBlock($0.function, level: $0.level) })
+    }
+
     /// La noche real en que se hizo, para las reglas de descanso.
     var performed: PerformedSession {
         PerformedSession(night: .night(of: date), isFullSession: runs.contains { $0.function != .cool })
