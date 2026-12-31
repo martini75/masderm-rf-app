@@ -9,6 +9,10 @@ enum UITestData {
     /// Con `-uitest-planes`: Iniciación completada, Oficial en pausa y Firmeza en curso, con 2 noches de COOL.
     static func seedPlansIfAsked(in context: ModelContext) {
         let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uitest-reset"),
+           let name = arguments.first(where: { $0.hasPrefix("-uitest-caso-") })?.dropFirst("-uitest-caso-".count) {
+            return seedResult(String(name), in: context)
+        }
         guard arguments.contains("-uitest-reset"), arguments.contains("-uitest-planes") else { return }
         let profile = UserProfile(name: "Prueba", goals: [.firmness])
         profile.onboardingCompleted = true
@@ -40,5 +44,37 @@ enum UITestData {
         }
         try? context.save()
     }
+
+    /// `-uitest-caso-…`: Firmeza en la semana 8, sin punto de partida, a falta de la última sesión o acabada con 31 de 36.
+    private static func seedResult(_ name: String, in context: ModelContext) {
+        let (daysAgo, done) = switch name {
+        case "ultima": (83, 35)
+        case "faltan": (84, 31)
+        default: (56, 23)
+        }
+        let profile = UserProfile(name: "Prueba", goals: [.firmness])
+        profile.onboardingCompleted = true
+        context.insert(profile)
+        context.insert(DeviceRecord())
+        let start = LocalDay.tonight.adding(days: -daysAgo)
+        var plan = PlanEngine.generate(PlanRequest(template: .firmness, start: start, weekdays: SessionWeekdays.standard))
+        plan.startedOn = start
+        let full = plan.sessions.indices.filter { plan.sessions[$0].recipe.isFullSession }
+        for i in full.prefix(done) { plan.sessions[i].status = .done }
+        if name == "ultima", let last = full.last {
+            // La última cae siempre en esta noche, sea el día que sea.
+            var session = plan.sessions[last]
+            plan.sessions.removeAll { $0.day >= session.day }
+            session.day = .tonight
+            plan.sessions.append(session)
+        }
+        let stored = StoredPlan(plan: plan)
+        stored.createdAt = start.date()
+        context.insert(stored)
+        if name != "sin-inicio" { context.insert(SkinCheck(date: noon(start), scores: [.firmness: 2, .radiance: 3])) }
+        try? context.save()
+    }
+
+    private static func noon(_ day: LocalDay) -> Date { day.date().addingTimeInterval(12 * 3600) }
 }
 #endif

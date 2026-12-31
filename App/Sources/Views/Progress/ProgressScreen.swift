@@ -14,6 +14,11 @@ struct ProgressScreen: View {
     @Query(sort: \StoredPlan.createdAt, order: .reverse) private var plans: [StoredPlan]
     @Query private var profiles: [UserProfile]
     @State private var showSkinCheck = false
+    @State private var showComparison = false
+
+    private var journey: SkinJourney? {
+        SkinJourney(plans: plans.compactMap(\.plan), records: checks.map(\.record), tonight: .tonight)
+    }
 
     var body: some View {
         NavigationStack {
@@ -40,19 +45,23 @@ struct ProgressScreen: View {
                         SectionTitle("Diario de piel")
                         Spacer()
                         Button("Añadir") { showSkinCheck = true }.font(brand.font(.footnote, weight: .semibold))
+                            .disabled(journey == nil)
                     }
-                    if checks.count >= 2 {
-                        Chart(checks) { c in
-                            LineMark(x: .value("Fecha", c.date), y: .value("Firmeza", c.firmness))
-                                .foregroundStyle(by: .value("Escala", "Firmeza"))
-                            LineMark(x: .value("Fecha", c.date), y: .value("Luminosidad", c.radiance))
-                                .foregroundStyle(by: .value("Escala", "Luminosidad"))
+                    if let journey, skinPoints(journey).count >= 4 {
+                        Chart(skinPoints(journey)) { p in
+                            LineMark(x: .value("Fecha", p.date), y: .value("Valor", p.value))
+                                .foregroundStyle(by: .value("Escala", p.scale.title))
                         }
-                        .chartForegroundStyleScale(["Firmeza": brand.coral, "Luminosidad": brand.ink])
+                        .chartForegroundStyleScale(domain: journey.template.skinScales.map(\.title), range: [brand.coral, brand.ink])
                         .chartYScale(domain: 1...5)
                         .frame(height: 180)
+                        if journey.canCompare {
+                            Button("Ver antes y ahora") { showComparison = true }
+                                .buttonStyle(.brandSecondary)
+                                .accessibilityIdentifier("progress.compare")
+                        }
                     } else {
-                        Text("Valora tu piel una vez por semana para ver tu evolución.")
+                        Text("Valora tu piel al empezar el plan y en las semanas 4, 8 y 12 para ver tu evolución.")
                             .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
                     }
 
@@ -78,7 +87,8 @@ struct ProgressScreen: View {
                 .padding(20)
             }
             .navigationTitle("Progreso")
-            .sheet(isPresented: $showSkinCheck) { SkinCheckForm() }
+            .sheet(isPresented: $showSkinCheck) { SkinReviewSheet() }
+            .sheet(isPresented: $showComparison) { SkinReviewSheet(showsResult: true) }
         }
     }
 
@@ -92,7 +102,7 @@ struct ProgressScreen: View {
         let progress = PlanProgress(of: plan.templateID, in: started)
         let elsewhere = PlanTemplateID.allCases
             .filter { $0 != plan.templateID && $0 != .coolOnly }
-            .reduce(0) { $0 + PlanProgress(of: $1, in: started).done }
+            .reduce(0) { $0 + PlanProgress(of: $1, in: started).totalDone }
         return VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Días con tu plan")
             Text(template.name).font(brand.font(.headline, weight: .semibold))
@@ -128,6 +138,23 @@ struct ProgressScreen: View {
         }
     }
 
+    private struct SkinPoint: Identifiable {
+        let date: Date
+        let scale: SkinScale
+        let value: Int
+        var id: String { "\(date.timeIntervalSince1970)-\(scale.rawValue)" }
+    }
+
+    /// Los registros que contestan a las preguntas del plan actual.
+    private func skinPoints(_ journey: SkinJourney) -> [SkinPoint] {
+        let scales = journey.template.skinScales
+        return checks.flatMap { check in
+            let scores = check.record.scores
+            return scales.allSatisfy { scores[$0] != nil }
+                ? scales.map { SkinPoint(date: check.date, scale: $0, value: scores[$0] ?? 0) } : []
+        }
+    }
+
     private struct FunctionMinutes: Identifiable {
         let function: DeviceFunction
         let minutes: Int
@@ -138,29 +165,6 @@ struct ProgressScreen: View {
         let runs = logs.flatMap(\.runs)
         return DeviceFunction.allCases.map { f in
             FunctionMinutes(function: f, minutes: runs.filter { $0.function == f }.reduce(0) { $0 + $1.seconds } / 60)
-        }
-    }
-}
-
-struct SkinCheckForm: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var context
-    @State private var check = SkinCheck()
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(footer: Text("Autoevaluación de 1 a 5. Es tu percepción, no un diagnóstico.")) {
-                    Stepper("Firmeza: \(check.firmness)", value: $check.firmness, in: 1...5)
-                    Stepper("Luminosidad: \(check.radiance)", value: $check.radiance, in: 1...5)
-                }
-            }
-            .navigationTitle("Diario de piel")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Guardar") { context.insert(check); try? context.save(); dismiss() }
-                }
-            }
         }
     }
 }

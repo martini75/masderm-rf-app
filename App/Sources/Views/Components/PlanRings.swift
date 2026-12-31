@@ -6,7 +6,7 @@ extension PlanProgress {
     var statusText: String {
         switch status {
         case .notStarted: "Sin empezar"
-        case .active: "En curso"
+        case .active: completedRounds > 0 ? "En curso, \(completedRounds + 1).ª vez" : "En curso"
         case .paused: "En pausa"
         case .completed: "Completado"
         }

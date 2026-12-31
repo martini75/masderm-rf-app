@@ -17,12 +17,13 @@ struct ReminderSync: View {
         var planData: Data?
         var preferences: ReminderPreferences?
         var later: Date?
+        var pausedUntil: Date?
         var active: Bool
     }
 
     private var key: Key {
         Key(planData: plans.first?.data, preferences: profiles.first?.reminderPreferences,
-            later: LaterReminder.shared.fireDate, active: scenePhase == .active)
+            later: LaterReminder.shared.fireDate, pausedUntil: plans.first?.pausedUntil, active: scenePhase == .active)
     }
 
     var body: some View {
@@ -50,5 +51,9 @@ struct ReminderSync: View {
         let requests = ReminderPlanner.requests(for: plans.first?.plan, preferences: preferences, now: .now,
                                                 postponedNight: later.fireDate == nil ? nil : .tonight)
         await NotificationService.shared.replaceReminders(with: requests)
+        await NotificationService.shared.replacePauseEnd(
+            plans.first?.pauseEnd.flatMap {
+                Calendar.current.date(bySettingHour: preferences.hour, minute: preferences.minute, second: 0, of: $0.date())
+            })
     }
 }

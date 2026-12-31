@@ -17,6 +17,13 @@ struct TodayView: View {
     @State private var sessionToPlay: PlayableSession?
     @State private var sessionToLog: ScheduledSession?
     @State private var sessionToPostpone: ScheduledSession?
+    @Query(sort: \SkinCheck.date) private var checks: [SkinCheck]
+    @State private var sheet: PlanSheet?
+
+    private enum PlanSheet: Hashable, Identifiable {
+        case skin(week: Int), completed, nextStep
+        var id: Self { self }
+    }
 
     private var profile: UserProfile? { profiles.first }
     private var plan: Plan? { plans.first?.plan }
@@ -33,6 +40,12 @@ struct TodayView: View {
     private var week: WeekProgress? {
         plan.map { WeekProgress(plan: $0, performed: logs.map(\.performed), tonight: today) }
     }
+    private var started: [Plan] { plans.compactMap(\.plan) }
+    /// El plan ha acabado. Con el uso del aparato bloqueado no se propone otro.
+    private var closing: PlanClosing? {
+        profile?.eligibility.blocks(today) == nil ? PlanClosing(plans: started, tonight: today) : nil
+    }
+    private var paused: Bool { closing != nil && plans.first?.pauseEnd != nil }
     /// De madrugada `today` todavía es la noche de ayer.
     private var isPastMidnight: Bool { today < LocalDay(.now) }
     private var missed: [ScheduledSession] {
@@ -57,13 +70,24 @@ struct TodayView: View {
                         notice(block.description)
                     }
 
+                    if let closing, let stored = plans.first, let plan {
+                        SectionTitle("Tu plan")
+                        PlanClosingCard(stored: stored, closing: closing,
+                                        progress: PlanProgress(of: plan.templateID, in: started),
+                                        onSeeResult: { sheet = .completed }, onNextStep: { sheet = .nextStep })
+                    }
+
+                    skinReview
+
                     if let week, week.target > 0 {
                         SectionTitle("Tu semana")
                         WeekCard(week: week, tonight: today)
                     }
 
-                    SectionTitle("Hoy")
-                    if let open { openCard(open) } else { todayCard }
+                    if !paused || open != nil || doneToday {
+                        SectionTitle("Hoy")
+                        if let open { openCard(open) } else { todayCard }
+                    }
 
                     if !missed.isEmpty {
                         SectionTitle("Sesiones anteriores")
@@ -77,8 +101,10 @@ struct TodayView: View {
                     SectionTitle("Tu aparato")
                     batteryCard
 
-                    SectionTitle("Próximos días")
-                    upcoming
+                    if closing == nil || (1..<8).contains(where: { plan?.session(on: today.adding(days: $0)) != nil }) {
+                        SectionTitle("Próximos días")
+                        upcoming
+                    }
 
                     LegalNotice()
                 }
@@ -86,15 +112,44 @@ struct TodayView: View {
             }
             .navigationTitle(brand.config.brandName)
             .navigationBarTitleDisplayMode(.inline)
-            .fullScreenCover(item: $sessionToPlay) { session in
+            .fullScreenCover(item: $sessionToPlay, onDismiss: celebrateIfCompleted) { session in
                 GuidedSessionView(session)
             }
-            .sheet(item: $sessionToLog) { PastSessionForm(session: $0) }
+            .sheet(item: $sessionToLog, onDismiss: celebrateIfCompleted) { PastSessionForm(session: $0) }
+            .sheet(item: $sheet) { sheet in
+                switch sheet {
+                case .skin(let week): SkinReviewSheet(week: week)
+                case .completed: PlanCompletedSheet()
+                case .nextStep:
+                    NavigationStack {
+                        NextStepView { self.sheet = nil }
+                            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { self.sheet = nil } } }
+                    }
+                }
+            }
             .sheet(item: $sessionToPostpone) { session in
                 if let stored = plans.first {
                     PostponeSheet(session: session, stored: stored, eligibility: profile?.eligibility ?? .init())
                 }
             }
+        }
+    }
+
+    /// Al volver de la sesión que completa el plan se enseña el resultado, una sola vez.
+    private func celebrateIfCompleted() {
+        guard closing == .completed, let stored = plans.first, !stored.closingSeen else { return }
+        stored.closingSeen = true
+        try? context.save()
+        sheet = .completed
+    }
+
+    /// Toca valorar la piel. Con el plan completado se pide en su propia pantalla.
+    @ViewBuilder private var skinReview: some View {
+        if closing != .completed, !paused, profile?.eligibility.blocks(today) == nil,
+           let journey = SkinJourney(plans: started, records: checks.map(\.record), tonight: today),
+           let week = journey.pendingReview(skipped: plans.first?.skippedSkinWeek) {
+            SectionTitle("Tu piel")
+            SkinReviewCard(journey: journey, week: week) { sheet = .skin(week: week) }
         }
     }
 

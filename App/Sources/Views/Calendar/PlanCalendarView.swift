@@ -71,7 +71,9 @@ struct PlanCalendarView: View {
                 .padding(20)
             }
             .navigationTitle("Calendario")
-            .sheet(isPresented: $showTemplates) { templatePicker }
+            .sheet(isPresented: $showTemplates) {
+                NavigationStack { PlanPicker { showTemplates = false } }
+            }
             .fullScreenCover(item: $sessionToPlay) { session in
                 GuidedSessionView(session)
             }
@@ -229,37 +231,5 @@ struct PlanCalendarView: View {
             stored.plan = PlanEngine.changeWeekdays(days, in: plan, from: .tonight, eligibility: profile.eligibility)
         }
         try? context.save()
-    }
-
-    private var templatePicker: some View {
-        NavigationStack {
-            let started = plans.compactMap(\.plan)
-            List(PlanTemplate.all) { t in
-                let progress = PlanProgress(of: t.id, in: started)
-                NavigationLink {
-                    PlanDetailView(template: t, chooseTitle: progress.remainingWeeks == nil ? "Empezar este plan" : "Continuar este plan", sessionDays: sessionDays) { days in
-                        let profile = profiles.first
-                        if t.id != .coolOnly { profile?.preferredWeekdays = days.sorted() }
-                        let new = PlanEngine.generate(PlanRequest(
-                            template: t.id, start: .tonight, weeks: progress.remainingWeeks,
-                            weekdays: profile.map { Set($0.preferredWeekdays) },
-                            eligibility: profile?.eligibility ?? .init()))
-                        context.insert(StoredPlan(plan: new))
-                        try? context.save()
-                        showTemplates = false
-                    }
-                } label: {
-                    HStack(alignment: .top, spacing: 14) {
-                        PlanRing(progress: progress).frame(width: 46, height: 46)
-                        VStack(alignment: .leading) {
-                            Text(t.name).font(brand.font(.headline, weight: .semibold)).foregroundStyle(brand.ink)
-                            Text(t.summary).font(brand.font(.footnote)).foregroundStyle(brand.inkSecondary)
-                        }
-                    }
-                }
-                .accessibilityIdentifier("plan.row.\(t.id.rawValue)")
-            }
-            .navigationTitle("Planes")
-        }
     }
 }

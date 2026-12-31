@@ -73,6 +73,14 @@ cd MasdermKit && swift test
   en el calendario y la racha; el historial muestra los minutos reales. Si no se retoma, se registra sola al pasar la noche.
 - «Ya la he hecho» apunta una sesión hecha sin el temporizador.
 
+## Antes y ahora, y cierre del plan
+
+- El diario pregunta dos cosas según el plan: su objetivo (firmeza, líneas de expresión, óvalo o contorno de ojos)
+  y la luminosidad. Lo pide al empezar y en las semanas 4, 8 y 12 (`SkinJourney`). Iniciación no pregunta.
+- Son percepciones: los textos dicen lo que se ha marcado, nunca que se deba al aparato. Sin punto de partida no se compara.
+- Al acabar un plan (`PlanClosing`) Hoy propone el siguiente paso, seguir las semanas que falten o hacer una pausa.
+- Repetir un plan completado empieza otra vuelta del anillo.
+
 ## Notificaciones y Live Activity
 
 - **Recordatorios**: en Perfil › Recordatorios se activan y se elige la hora. Solo avisan los días que el plan
