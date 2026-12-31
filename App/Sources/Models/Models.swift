@@ -128,6 +128,12 @@ final class StoredPlan {
     var undoData: Data?
     /// Falso en los planes creados cuando duraban menos de 12 semanas: `PlanLengthSync` los alarga una vez.
     var hasFullLength: Bool = false
+    /// Pausa elegida al acabar el plan: el día en que se quiere volver.
+    var pausedUntil: Date?
+    /// Ya se ha enseñado la pantalla de plan completado.
+    var closingSeen: Bool = false
+    /// Última semana en que se ha dicho «Ahora no» a valorar la piel (0 = punto de partida).
+    var skippedSkinWeek: Int?
 
     init(plan: Plan) {
         hasFullLength = true
@@ -142,6 +148,11 @@ final class StoredPlan {
 }
 
 extension StoredPlan {
+    /// Día de vuelta, mientras dura la pausa.
+    var pauseEnd: LocalDay? {
+        pausedUntil.map { LocalDay($0) }.flatMap { $0 > .tonight ? $0 : nil }
+    }
+
     /// Lo que se puede deshacer ahora: la última sesión pospuesta esta noche, si el plan no ha cambiado después.
     var postponeUndo: PostponeUndo? {
         guard let undoData, let undo = try? JSONDecoder().decode(PostponeUndo.self, from: undoData),
@@ -248,14 +259,26 @@ final class SkinCheck {
     var radiance: Int
     var hydration: Int
     var irritation: Int
+    /// Lo que se ha contestado de verdad, por pregunta. nil en los registros antiguos, que solo preguntaban
+    /// firmeza y luminosidad: el resto de campos tenían un valor puesto que no eligió nadie.
+    var scoresData: Data?
 
-    init(date: Date = .now, firmness: Int = 3, wrinkles: Int = 3, radiance: Int = 3, hydration: Int = 3, irritation: Int = 1) {
+    init(date: Date = .now, scores: [SkinScale: Int]) {
         self.date = date
-        self.firmness = firmness
-        self.wrinkles = wrinkles
-        self.radiance = radiance
-        self.hydration = hydration
-        self.irritation = irritation
+        firmness = scores[.firmness] ?? 3
+        wrinkles = 3
+        radiance = scores[.radiance] ?? 3
+        hydration = 3
+        irritation = 1
+        scoresData = try? JSONEncoder().encode(Dictionary(uniqueKeysWithValues: scores.map { ($0.key.rawValue, $0.value) }))
+    }
+
+    var record: SkinRecord {
+        var scores: [SkinScale: Int] = [.firmness: firmness, .radiance: radiance]
+        if let scoresData, let saved = try? JSONDecoder().decode([String: Int].self, from: scoresData) {
+            scores = Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in SkinScale(rawValue: key).map { ($0, value) } })
+        }
+        return SkinRecord(day: .night(of: date), scores: scores)
     }
 }
 

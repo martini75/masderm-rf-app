@@ -220,6 +220,129 @@ final class SessionFlowUITests: UITestCase {
     }
 }
 
+/// «Antes y ahora» y cierre del plan, con el plan ya avanzado.
+final class PlanResultUITests: UITestCase {
+    private func launch(_ name: String) {
+        app.terminate()
+        app.launchArguments.append("-uitest-caso-\(name)")
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Hoy"].waitForExistence(timeout: 60))
+    }
+
+    private func tap(_ id: String) {
+        let button = app.buttons[id].firstMatch
+        // En un formulario, lo que queda más abajo no existe hasta que se desliza.
+        _ = button.waitForExistence(timeout: 5)
+        for _ in 0..<5 where !button.exists || !button.isHittable { app.swipeUp() }
+        XCTAssertTrue(button.exists, id)
+        button.tap()
+    }
+
+    private func change(_ scale: String) -> XCUIElement {
+        app.descendants(matching: .any)["skin.change.\(scale)"].firstMatch
+    }
+
+    private func rate(_ firmness: Int, _ radiance: Int) {
+        XCTAssertTrue(app.buttons["skin.firmness.1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["skin.save"].isEnabled, "No debe haber ninguna respuesta puesta")
+        tap("skin.firmness.\(firmness)")
+        XCTAssertFalse(app.buttons["skin.save"].isEnabled)
+        tap("skin.radiance.\(radiance)")
+        tap("skin.save")
+    }
+
+    func testPuntoDePartidaConLasPreguntasDelPlan() {
+        completeOnboarding()
+        // Con el objetivo «Firmeza» se propone ese plan.
+        tap("today.skin")
+        XCTAssertTrue(app.buttons["skin.firmness.2"].waitForExistence(timeout: 5))
+        app.buttons["skin.firmness.2"].tap()
+        sleep(1)
+        screenshot("q1 punto de partida")
+        app.buttons["Ahora no"].tap()
+        XCTAssertTrue(app.buttons["today.skin"].waitForNonExistence(timeout: 5))
+    }
+
+    func testSemana8ComparaConElDia1() {
+        launch("semana8")
+        sleep(1)
+        screenshot("q2 aviso en Hoy")
+        tap("today.skin")
+        rate(4, 3)
+        XCTAssertTrue(app.staticTexts["Tu piel, 8 semanas después"].waitForExistence(timeout: 5))
+        XCTAssertTrue(change("firmness").label.contains("La ves más firme que el primer día"), change("firmness").label)
+        XCTAssertTrue(change("radiance").label.contains("La ves igual que el primer día"), change("radiance").label)
+        sleep(1)
+        screenshot("q3 antes y ahora")
+        app.buttons["Cerrar"].tap()
+        XCTAssertTrue(app.buttons["today.skin"].waitForNonExistence(timeout: 5))
+        app.tabBars.buttons["Progreso"].tap()
+        tap("progress.compare")
+        XCTAssertTrue(change("firmness").waitForExistence(timeout: 5))
+    }
+
+    func testSinPuntoDePartidaNoInventaUnaComparacion() {
+        launch("sin-inicio")
+        tap("today.skin")
+        rate(3, 4)
+        XCTAssertTrue(app.staticTexts["Tu primer registro"].waitForExistence(timeout: 5))
+        XCTAssertFalse(change("firmness").label.contains("Día 1"))
+        sleep(1)
+        screenshot("q4 sin punto de partida")
+    }
+
+    /// La última sesión enseña el plan completado, y desde ahí se empieza el siguiente.
+    func testCompletarElPlanYEmpezarMantenimiento() {
+        launch("ultima")
+        tap("today.alreadyDone")
+        tap("past.save")
+        XCTAssertTrue(app.staticTexts["closing.completed"].waitForExistence(timeout: 10))
+        sleep(1)
+        screenshot("q5 completado sin valorar")
+        tap("closing.skin")
+        rate(4, 4)
+        XCTAssertTrue(change("firmness").waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("q6 plan completado")
+        tap("closing.next")
+        XCTAssertTrue(app.buttons["next.confirm"].waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("q7 siguiente paso")
+        tap("next.confirm")
+        XCTAssertTrue(app.staticTexts["closing.completed"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["closing.next"].exists)
+        app.tabBars.buttons["Progreso"].tap()
+        XCTAssertTrue(app.buttons["plan.ring.firmness"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["plan.ring.firmness"].label.contains("Completado"))
+        XCTAssertTrue(app.buttons["plan.ring.maintenance"].label.contains("En curso"))
+    }
+
+    func testFaltanSesionesAlAcabarYSePuedeSeguir() {
+        launch("faltan")
+        let card = app.descendants(matching: .any)["today.closing"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.label.contains("Te faltan 5 sesiones"), card.label)
+        sleep(1)
+        screenshot("q8 faltan sesiones")
+        tap("closing.next")
+        tap("next.pause")
+        sleep(1)
+        screenshot("q9 elegir pausa")
+        tap("next.confirm")
+        dismissNotificationPrompt()
+        XCTAssertTrue(app.buttons["closing.resume"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["today.week"].firstMatch.exists, "En pausa no se piden sesiones")
+        screenshot("q10 en pausa")
+        app.terminate()
+        app.launch()
+        tap("closing.continue")
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+        app.tabBars.buttons["Progreso"].tap()
+        XCTAssertTrue(app.buttons["plan.ring.firmness"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["plan.ring.firmness"].label.contains("En curso, 31 de 36"))
+    }
+}
+
 /// Capturas de las pantallas que no recorren las demás pruebas, para comparar el aspecto
 /// al cambiar de versión de Xcode o de iOS.
 final class ScreenTourUITests: UITestCase {

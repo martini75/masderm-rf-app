@@ -66,6 +66,23 @@ final class NotificationService: NSObject {
         }
     }
 
+    // MARK: Fin de la pausa
+
+    /// Avisa el día elegido para volver tras una pausa. Sustituye al anterior; con nil solo lo quita.
+    /// No depende de los recordatorios de sesión: se pide al elegir la pausa.
+    func replacePauseEnd(_ date: Date?) async {
+        let id = "pause-end"
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        guard let date, date > .now, await requestAuthorizationIfAlreadyAllowed() else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Hoy termina tu pausa"
+        content.body = "Entra y elige cómo quieres seguir."
+        content.sound = .default
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        try? await center.add(UNNotificationRequest(
+            identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+    }
+
     // MARK: Sesión en curso
 
     /// Programa los avisos de la fase actual de la sesión. Sustituye los anteriores.

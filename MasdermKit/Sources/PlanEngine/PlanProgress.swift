@@ -10,9 +10,14 @@ public struct PlanProgress: Hashable, Sendable, Identifiable {
     public var coolNights: Int
     /// Es el plan que se está siguiendo ahora.
     public var isCurrent: Bool
+    /// Vueltas que ya se completaron antes de la que se está contando.
+    public var completedRounds: Int
 
     public var id: PlanTemplateID { templateID }
     public var fraction: Double { min(1, Double(done) / Double(max(target, 1))) }
+
+    /// Sesiones hechas con el plan contando todas las vueltas.
+    public var totalDone: Int { completedRounds * target + done }
 
     public var status: Status {
         if done >= target { return .completed }
@@ -23,17 +28,48 @@ public struct PlanProgress: Hashable, Sendable, Identifiable {
     /// - Parameter plans: todos los planes empezados, el actual primero.
     public init(of id: PlanTemplateID, in plans: [Plan]) {
         let template = PlanTemplate.template(id)
-        let counts = plans.filter { $0.templateID == id }.map { plan in
-            plan.sessions.filter { $0.status == .done && ($0.recipe.isFullSession || id == .coolOnly) }.count
-        }
         templateID = id
         coolNights = id == .coolOnly ? 0 : plans.filter { $0.templateID == id }.reduce(0) { total, plan in
             total + plan.sessions.filter { $0.status == .done && !$0.recipe.isFullSession }.count
         }
         target = template.targetSessions
         isCurrent = plans.first?.templateID == id
-        // Iniciación va en orden (semana 1, semana 2): al repetirla se empieza de cero.
-        done = template.canContinue ? counts.reduce(0, +) : counts.max() ?? 0
+        let rounds = Self.rounds(of: id, in: plans)
+        let closed = rounds.filter { Self.done($0, id) >= template.targetSessions }.count
+        let current = rounds.last.map { Self.done($0, id) } ?? 0
+        if !template.canContinue, closed == 0 {
+            // Iniciación va en orden (semana 1, semana 2): al repetirla se empieza de cero.
+            done = rounds.map { Self.done($0, id) }.max() ?? 0
+            completedRounds = 0
+        } else if closed > 0, !isCurrent {
+            // Un plan completado conserva su anillo aunque se deje a medias otra vuelta.
+            done = template.targetSessions
+            completedRounds = closed - 1
+        } else {
+            done = min(current, template.targetSessions)
+            completedRounds = current >= template.targetSessions ? closed - 1 : closed
+        }
+    }
+
+    /// Los intentos del plan agrupados en vueltas, de la más antigua a la más reciente y, dentro de cada una,
+    /// también en orden. Una vuelta se cierra al llegar a las sesiones del plan: repetirlo empieza otra.
+    static func rounds(of id: PlanTemplateID, in plans: [Plan]) -> [[Plan]] {
+        let template = PlanTemplate.template(id)
+        var rounds: [[Plan]] = []
+        for attempt in plans.reversed() where attempt.templateID == id {
+            if let last = rounds.last, template.canContinue, done(last, id) < template.targetSessions {
+                rounds[rounds.count - 1].append(attempt)
+            } else {
+                rounds.append([attempt])
+            }
+        }
+        return rounds
+    }
+
+    private static func done(_ attempts: [Plan], _ id: PlanTemplateID) -> Int {
+        attempts.reduce(0) { total, plan in
+            total + plan.sessions.filter { $0.status == .done && ($0.recipe.isFullSession || id == .coolOnly) }.count
+        }
     }
 
     /// Semanas que faltan al volver a un plan a medias. nil si toca empezarlo entero.
