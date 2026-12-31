@@ -55,7 +55,9 @@ struct PlanClosingCard: View {
 
     @ViewBuilder private var buttons: some View {
         if stored.pauseEnd != nil {
-            Button("Volver ahora") { onNextStep() }.buttonStyle(.brandSecondary)
+            Button("Volver ahora") { onNextStep() }
+                .buttonStyle(.brandSecondary)
+                .accessibilityIdentifier("closing.resume")
         } else {
             switch closing {
             case .completed:

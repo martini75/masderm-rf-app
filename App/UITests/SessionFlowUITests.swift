@@ -231,8 +231,10 @@ final class PlanResultUITests: UITestCase {
 
     private func tap(_ id: String) {
         let button = app.buttons[id].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), id)
-        for _ in 0..<5 where !button.isHittable { app.swipeUp() }
+        // En un formulario, lo que queda más abajo no existe hasta que se desliza.
+        _ = button.waitForExistence(timeout: 5)
+        for _ in 0..<5 where !button.exists || !button.isHittable { app.swipeUp() }
+        XCTAssertTrue(button.exists, id)
         button.tap()
     }
 
@@ -328,7 +330,7 @@ final class PlanResultUITests: UITestCase {
         screenshot("q9 elegir pausa")
         tap("next.confirm")
         dismissNotificationPrompt()
-        XCTAssertTrue(app.buttons["Volver ahora"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["closing.resume"].waitForExistence(timeout: 10))
         screenshot("q10 en pausa")
         app.terminate()
         app.launch()
