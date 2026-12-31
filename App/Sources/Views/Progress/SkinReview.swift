@@ -265,12 +265,17 @@ struct SkinReviewCard: View {
     let week: Int
     let onOpen: () -> Void
 
+    private var detail: String {
+        if week == 0 { return "Valórala en dos toques. En las semanas 4, 8 y 12 podrás comparar." }
+        if journey.baseline == nil { return "Valora tu piel en dos toques para poder comparar más adelante." }
+        return "Valora tu piel en dos toques y compárala con la de antes."
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(week == 0 ? "¿Cómo ves hoy tu piel?" : "Han pasado \(journey.completedWeeks) semanas")
                 .font(brand.font(.title2, weight: .semibold))
-            Text(week == 0 ? "Valórala en dos toques. En las semanas 4, 8 y 12 podrás comparar."
-                           : "Valora tu piel en dos toques y compárala con la de antes.")
+            Text(detail)
                 .font(brand.font(.callout)).foregroundStyle(brand.inkSecondary)
             Button("Valorar mi piel") { onOpen() }
                 .buttonStyle(.brandSecondary)

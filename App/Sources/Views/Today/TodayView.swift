@@ -79,7 +79,7 @@ struct TodayView: View {
 
                     skinReview
 
-                    if let week, week.target > 0 {
+                    if let week, week.target > 0, closing == nil || (closing == .completed && !paused) {
                         SectionTitle("Tu semana")
                         WeekCard(week: week, tonight: today)
                     }
@@ -89,7 +89,7 @@ struct TodayView: View {
                         if let open { openCard(open) } else { todayCard }
                     }
 
-                    if !missed.isEmpty {
+                    if !missed.isEmpty, !paused {
                         SectionTitle("Sesiones anteriores")
                         missedCard
                     }

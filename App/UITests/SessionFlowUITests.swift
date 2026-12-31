@@ -331,6 +331,7 @@ final class PlanResultUITests: UITestCase {
         tap("next.confirm")
         dismissNotificationPrompt()
         XCTAssertTrue(app.buttons["closing.resume"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["today.week"].firstMatch.exists, "En pausa no se piden sesiones")
         screenshot("q10 en pausa")
         app.terminate()
         app.launch()
