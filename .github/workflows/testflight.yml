@@ -23,6 +23,9 @@ on:
       - "**/*.md"
       - ".github/workflows/ios-build.yml"
       - ".github/workflows/publicar-contenido.yml"
+      # La app de Android no cambia la de iPhone.
+      - "android/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
     inputs:
       solo_estado:

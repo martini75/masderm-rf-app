@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "MasdermRF"
-include(":kit")
+include(":kit", ":app")
