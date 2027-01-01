@@ -30,16 +30,21 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sharifjano.masdermrf.kit.LocalDay
 import java.time.LocalDate
+import kotlinx.coroutines.flow.drop
 
 @Composable
 fun FormSection(title: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) =
@@ -133,12 +139,16 @@ fun <T> Dropdown(options: List<T>, selected: T, tag: String = "", text: (T) -> S
     }
 }
 
+/** El campo guarda lo escrito y avisa de los cambios. Si dependiera de [value] en cada letra, al escribir rápido se repetirían. */
 @Composable
 fun InputField(value: String, hint: String, tag: String = "", onChange: (String) -> Unit) {
     val brand = LocalBrand.current
+    val state = rememberTextFieldState(value)
+    val change by rememberUpdatedState(onChange)
+    LaunchedEffect(state) { snapshotFlow { state.text.toString() }.drop(1).collect { change(it) } }
     TextField(
-        value, onChange, Modifier.fillMaxWidth().testTag(tag), textStyle = Type.body.copy(color = brand.ink),
-        placeholder = { Txt(hint, Type.body, color = brand.gray) }, singleLine = true, shape = brand.shape,
+        state, Modifier.fillMaxWidth().testTag(tag), textStyle = Type.body.copy(color = brand.ink),
+        placeholder = { Txt(hint, Type.body, color = brand.gray) }, lineLimits = TextFieldLineLimits.SingleLine, shape = brand.shape,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = brand.muted, unfocusedContainerColor = brand.muted,
             focusedIndicatorColor = brand.coral, unfocusedIndicatorColor = Color.Transparent,

@@ -50,7 +50,7 @@ fun ProfileScreen() {
                 app.store.update { it.copy(device = it.device.copy(purchaseDate = day)) }
             }
             Line()
-            InputField(data.device.serialNumber, "Número de serie (opcional)") { text ->
+            InputField(data.device.serialNumber, "Número de serie (opcional)", "profile.serial") { text ->
                 app.store.update { it.copy(device = it.device.copy(serialNumber = text)) }
             }
             LinkButton("He cargado el aparato") { app.store.update { it.charged(Clock.now()) } }

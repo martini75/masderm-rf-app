@@ -152,6 +152,8 @@ for _ in range(4):
 tap("onboarding.next")
 if not find("today.week"):
     raise SystemExit("No se ha llegado a Hoy")
+if not find(text="Hola, Prueba", tries=2):
+    raise SystemExit(f"El nombre no coincide: {[n.get('text') for n in screen() if 'Hola' in n.get('text', '')]}")
 shot("hoy")
 
 # Recordatorio de la tarde, con la app cerrada
@@ -165,6 +167,16 @@ year = shell("date +%Y").strip()
 shell(f"date {today}2059{year}.40")
 time.sleep(3)
 shot("perfil")
+
+# Escribir muy rápido no repite ni pierde letras, y lo escrito se guarda
+LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
+tap("profile.serial", scroll=True)
+for _ in range(3):
+    shell(f"input text {LETTERS}")
+shell("input keyevent BACK")
+if not find(text=LETTERS * 3, tries=3):
+    shot("fallo")
+    raise SystemExit(f"Lo escrito no coincide: {[n.get('text') for n in screen() if 'abc' in n.get('text', '')]}")
 kill()
 expect_notification("Hoy toca", 60)
 shell("cmd statusbar expand-notifications")
