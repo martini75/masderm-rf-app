@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los datos se quedan en el teléfono: nada de copia en la nube. Sí pasan al cambiar de móvil por cable o wifi. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="database" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="datos.json" />
+    </device-transfer>
+</data-extraction-rules>
