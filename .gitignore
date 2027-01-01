@@ -5,3 +5,11 @@ xcuserdata/
 DerivedData/
 .swiftpm/
 __pycache__/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/local.properties
+*.jks
+*.keystore
