@@ -438,7 +438,7 @@ final class ScreenTourUITests: UITestCase {
         dismissNotificationPrompt()
         // Entre funciones, el minuto de apagado dura 1 segundo: se sigue siempre con «Continuar».
         let register = app.switches["Rojez"]
-        let next = app.buttons["Continuar"]
+        let next = app.buttons["session.continue"]
         for _ in 0..<60 where !register.exists {
             if next.exists { next.tap() }
             sleep(1)

@@ -196,6 +196,7 @@ struct GuidedSessionView: View {
                     .font(brand.font(.callout)).multilineTextAlignment(.center)
                 Button("Continuar") { handle(player.confirmNextFunction(at: now(.now))) }
                     .buttonStyle(.brandPrimary)
+                    .accessibilityIdentifier("session.continue")
                 pauseButton
             }
         case .paused(let i):
