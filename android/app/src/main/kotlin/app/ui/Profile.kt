@@ -17,6 +17,7 @@ import com.sharifjano.masdermrf.kit.DeviceSpec
 import com.sharifjano.masdermrf.kit.LocalDay
 import com.sharifjano.masdermrf.kit.UserProfile
 import kotlinx.coroutines.launch
+import android.os.Build
 import java.time.Instant
 
 @Composable
@@ -95,6 +96,7 @@ private fun Reminders(profile: UserProfile) {
     val context = LocalContext.current
     val ask = rememberAskNotifications()
     var denied by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
     // También si se han quitado los avisos desde los ajustes del teléfono.
     val blocked = (denied || profile.remindersEnabled) && !app.alarms.allowed
     fun set(change: (UserProfile) -> UserProfile) = app.store.update { d -> d.copy(profile = d.profile?.let(change)) }
@@ -122,5 +124,27 @@ private fun Reminders(profile: UserProfile) {
             Txt("Las notificaciones están desactivadas para la app.", Type.callout, color = LocalBrand.current.coralDeep)
             LinkButton("Abrir Ajustes") { context.openNotificationSettings() }
         }
+        if (profile.remindersEnabled && !blocked) {
+            Line()
+            LinkButton("Probar los avisos", "profile.test") { app.alarms.test(); testing = true }
+            if (testing) Txt("Cierra la app y bloquea el teléfono. En un minuto te llegará un aviso.", Type.callout)
+        }
+    }
+    if (isXiaomi && profile.remindersEnabled) XiaomiHelp()
+}
+
+/** Xiaomi, Redmi y POCO cierran las apps para ahorrar batería y con ellas los avisos. Solo se puede cambiar a mano. */
+private val isXiaomi get() = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
+
+@Composable
+private fun XiaomiHelp() {
+    val context = LocalContext.current
+    FormSection("En tu Xiaomi, Redmi o POCO", "Son dos ajustes del teléfono y se hacen una sola vez. Después, usa «Probar los avisos».") {
+        Txt("Para ahorrar batería, tu teléfono puede cortar los avisos. Para que te lleguen siempre:", Type.callout)
+        LinkButton("1. Permitir el inicio automático", "profile.autostart") { context.openAutostart() }
+        Txt("Busca Masderm RF en la lista y actívala.", Type.callout)
+        Line()
+        LinkButton("2. Quitar el límite de batería", "profile.battery") { context.openAppSettings() }
+        Txt("En «Ahorro de batería», elige «Sin restricciones».", Type.callout)
     }
 }

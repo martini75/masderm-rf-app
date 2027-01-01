@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 
 /** Una pantalla dentro de una pila: su título y lo que enseña. */
 class Page(val title: String, val content: @Composable () -> Unit)
@@ -76,6 +78,9 @@ fun WindowHost(windows: Windows) {
     }
 }
 
+/** En una tablet el contenido va centrado y no se estira de lado a lado. En un teléfono no cambia nada. */
+fun Modifier.readable() = fillMaxSize().wrapContentWidth().widthIn(max = 640.dp).fillMaxWidth()
+
 /** Enseña la última pantalla de la pila con su barra. Conserva por dónde iba cada una. */
 @Composable
 fun NavHost(nav: Nav, exit: String? = null, onExit: () -> Unit = {}) {
@@ -83,7 +88,7 @@ fun NavHost(nav: Nav, exit: String? = null, onExit: () -> Unit = {}) {
     val depth = nav.pages.size
     BackHandler(enabled = depth > 1 || exit != null) { if (nav.pages.size > 1) nav.pop() else onExit() }
     androidx.compose.runtime.CompositionLocalProvider(LocalNav provides nav) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().then(if (exit != null) Modifier.navigationBarsPadding() else Modifier).imePadding()) {
+        Column(Modifier.readable().statusBarsPadding().then(if (exit != null) Modifier.navigationBarsPadding() else Modifier).imePadding()) {
             TopBar(nav.pages.last().title, large = depth == 1 && exit == null) {
                 if (depth > 1) BackArrow(nav::pop) else if (exit != null) BarAction(exit, "window.exit", onExit)
             }

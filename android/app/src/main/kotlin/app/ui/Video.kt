@@ -39,6 +39,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.sharifjano.masdermrf.restOrientation
 
 /** Vídeo a pantalla completa con sus controles. Solo aquí se puede girar el teléfono. */
 @OptIn(UnstableApi::class)
@@ -67,7 +68,7 @@ fun FullScreenVideo(url: String, close: () -> Unit) {
         bars?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
             player.release()
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            activity?.restOrientation()
             bars?.show(WindowInsetsCompat.Type.systemBars())
         }
     }

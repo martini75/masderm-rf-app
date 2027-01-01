@@ -40,3 +40,5 @@ MASDERM_KEYSTORE=/ruta/clave.jks MASDERM_KEYSTORE_PASSWORD=... ./gradlew :app:as
 
 - No hay aviso de «versión nueva» dentro de la app: se avisa a mano al enviar cada instalador.
 - La cuenta atrás con la pantalla bloqueada es una notificación, no una Live Activity.
+- En una tablet el contenido va centrado y se puede girar. En el teléfono, siempre en vertical.
+- En los Xiaomi, Redmi y POCO, Perfil explica los dos ajustes del teléfono que hacen falta para que lleguen los avisos.

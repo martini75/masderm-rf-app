@@ -11,6 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import com.sharifjano.masdermrf.kit.AppData
 import com.sharifjano.masdermrf.ui.Root
 import kotlinx.coroutines.launch
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import java.io.File
 
 class MasdermApp : Application() {
@@ -49,6 +51,12 @@ class MasdermApp : Application() {
     }
 }
 
+/** El teléfono, siempre en vertical; la tablet, como la tenga cada uno. */
+fun Activity.restOrientation() {
+    requestedOrientation =
+        if (resources.configuration.smallestScreenWidthDp >= 600) ActivityInfo.SCREEN_ORIENTATION_FULL_USER else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+}
+
 class MainActivity : ComponentActivity() {
     private val app get() = application as MasdermApp
 
@@ -59,6 +67,7 @@ class MainActivity : ComponentActivity() {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        restOrientation()
         setContent { Root(app) }
     }
 

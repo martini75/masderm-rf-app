@@ -19,6 +19,7 @@ import com.sharifjano.masdermrf.kit.LocalDay
 import com.sharifjano.masdermrf.kit.Moment
 import com.sharifjano.masdermrf.kit.PlayerStage
 import com.sharifjano.masdermrf.kit.ReminderPlanner
+import com.sharifjano.masdermrf.kit.ReminderRequest
 import com.sharifjano.masdermrf.kit.ScheduledSession
 import com.sharifjano.masdermrf.kit.SessionAlert
 import com.sharifjano.masdermrf.kit.SessionSnapshot
@@ -57,11 +58,20 @@ class Alarms(private val context: Context) {
 
     // Programar
 
+    /** Los recordatorios ya puestos. */
+    private var reminders: List<ReminderRequest>? = null
+
+    @Synchronized
     fun sync(data: AppData, at: Moment = Clock.now()) {
-        val reminders = data.reminders(at)
-        for (slot in 0 until ReminderPlanner.MAX_PENDING) {
-            val r = reminders.getOrNull(slot)
-            set(slot, r?.fireAt, intent(REMINDER).putExtra(DAY, r?.day?.ordinal ?: 0))
+        val next = data.reminders(at)
+        val due = reminders?.firstOrNull()?.fireAt?.let { it <= at.instant && it > at.instant.minusSeconds(60) } == true
+        // El de esta noche puede estar sonando ahora mismo: volver a ponerlos lo borraría antes de enseñarse.
+        if (next != reminders && !(due && reminders?.drop(1).let { it == next.take(it?.size ?: 0) })) {
+            for (slot in 0 until ReminderPlanner.MAX_PENDING) {
+                val r = next.getOrNull(slot)
+                set(slot, r?.fireAt, intent(REMINDER).putExtra(DAY, r?.day?.ordinal ?: 0))
+            }
+            reminders = next
         }
         set(SLOT_LATER, data.pendingLater(at), intent(REMINDER).putExtra(DAY, at.tonight.ordinal).putExtra(IS_LATER, true))
         set(SLOT_PAUSE, data.pauseEndReminder(at), intent(PAUSE_END))
@@ -81,6 +91,11 @@ class Alarms(private val context: Context) {
             )
         }
     }
+
+    /** Un aviso dentro de un minuto, para comprobar que este teléfono los deja pasar con la app cerrada. */
+    fun test(at: Moment = Clock.now()) = set(SLOT_TEST, at.instant.plusSeconds(60), intent(TEST))
+
+    fun showTest() = show(ID_TEST, base(REMINDERS, "Los avisos te llegan bien", "Era una prueba. No tienes que hacer nada.").setAutoCancel(true))
 
     private fun intent(action: String) = Intent(context, AlarmReceiver::class.java).setAction(action)
 
@@ -175,6 +190,7 @@ class Alarms(private val context: Context) {
         const val PAUSE_END = "fin-de-pausa"
         const val SESSION = "sesion"
         const val SNOOZE = "posponer"
+        const val TEST = "prueba"
         const val DAY = "dia"
         const val IS_LATER = "mas-tarde"
         const val MINUTES = "minutos"
@@ -184,6 +200,7 @@ class Alarms(private val context: Context) {
 
         private const val SLOT_LATER = 100
         private const val SLOT_PAUSE = 101
+        private const val SLOT_TEST = 102
         private const val SLOT_SESSION = 200
         private const val SLOT_SNOOZE = 300
 
@@ -191,6 +208,7 @@ class Alarms(private val context: Context) {
         const val ID_PAUSE = 2
         const val ID_ALERT = 3
         const val ID_LIVE = 4
+        const val ID_TEST = 5
     }
 }
 
@@ -209,6 +227,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 app.alarms.sync(data, at)
             }
             Alarms.PAUSE_END -> app.alarms.showPauseEnd()
+            Alarms.TEST -> app.alarms.showTest()
             // Con la app delante, la pantalla ya lo enseña y suena ella.
             Alarms.SESSION -> if (!app.visible) {
                 app.alarms.showAlert(intent.getStringExtra(Alarms.TITLE).orEmpty(), intent.getStringExtra(Alarms.BODY).orEmpty())

@@ -64,7 +64,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [26, 36] # El más antiguo que se admite y uno actual.
+        include:
+          - { api: 26, profile: pixel_6 } # El más antiguo que se admite.
+          - { api: 29, profile: Nexus 10 } # Tablet de 10 pulgadas con Android 10.
+          - { api: 36, profile: pixel_6 } # Uno actual.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -79,7 +82,7 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.profile }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: python3 android/pruebas/emulador.py prueba.apk capturas
       - if: always()

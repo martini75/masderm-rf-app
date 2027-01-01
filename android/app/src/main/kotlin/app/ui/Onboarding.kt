@@ -71,7 +71,7 @@ fun Onboarding() {
     fun back() { step = Step.entries[step.ordinal - 1] }
     BackHandler(enabled = step != Step.WELCOME) { back() }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+    Column(Modifier.readable().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Bar((step.ordinal + 1f) / Step.entries.size, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         // Cada paso empieza arriba del todo.
         key(step) {

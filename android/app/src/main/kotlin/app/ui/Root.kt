@@ -139,6 +139,17 @@ fun rememberAskNotifications(): (onResult: (Boolean) -> Unit) -> Unit {
 fun Context.openNotificationSettings() =
     startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
 
+/** La ficha de la app en los ajustes del teléfono. */
+fun Context.openAppSettings() {
+    runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
+}
+
+/** La lista de «Inicio automático» de Xiaomi. No es pública: si cambia de sitio, se abre la ficha de la app, que también lo tiene. */
+fun Context.openAutostart() {
+    val list = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+    runCatching { startActivity(list) }.onFailure { openAppSettings() }
+}
+
 /** Abre una dirección o el correo. Si el teléfono no tiene con qué abrirla, no pasa nada. */
 fun Context.openLink(url: String) {
     runCatching { startActivity(Intent(if (url.startsWith("mailto:")) Intent.ACTION_SENDTO else Intent.ACTION_VIEW, Uri.parse(url))) }

@@ -204,7 +204,8 @@ class AppTest {
         assertEquals("Hoy toca la ${data.plan!!.session(monday)!!.recipe.name}", title(Alarms.ID_REMINDER))
         fire(Alarms.SNOOZE) { putExtra(Alarms.DAY, monday.ordinal).putExtra(Alarms.MINUTES, 30) }
         assertNull(title(Alarms.ID_REMINDER))
-        assertEquals(now.plusSeconds(1800).toEpochMilli(), alarms.minOf { it.triggerAtMs })
+        // El que acaba de sonar ya no está en un teléfono de verdad; aquí se ha simulado.
+        assertEquals(now.plusSeconds(1800).toEpochMilli(), alarms.map { it.triggerAtMs }.filter { it > now.toEpochMilli() }.min())
         // Si la sesión ya no toca, el aviso no sale.
         app.store.update { it.postpone(monday, monday + 1, Clock.now()) }
         fire(Alarms.REMINDER) { putExtra(Alarms.DAY, monday.ordinal) }
@@ -275,6 +276,56 @@ class AppTest {
         shot("27-faltan-sesiones")
         tap("closing.continue")
         assertTrue(data.plan!!.end > monday)
+    }
+
+    @Test fun tocarLaAppMientrasSuenaElRecordatorioNoLoBorra() {
+        val start = Sample.newPlan(Clock.now())
+        open(start.copy(profile = start.profile!!.copy(remindersEnabled = true)))
+        val tonight = alarms.minOf { it.triggerAtMs }
+        now = Instant.ofEpochMilli(tonight + 100)
+        app.store.update { it.copy(device = it.device.copy(serialNumber = "1")) }
+        assertEquals(tonight, alarms.minOf { it.triggerAtMs })
+        now = now.plusSeconds(120)
+        app.store.update { it.copy(device = it.device.copy(serialNumber = "12")) }
+        assertTrue(alarms.minOf { it.triggerAtMs } > tonight)
+    }
+
+    @Test fun ayudaYPruebaDeAvisosEnXiaomi() {
+        org.robolectric.shadows.ShadowBuild.setManufacturer("Xiaomi")
+        val start = Sample.newPlan(Clock.now())
+        open(start.copy(profile = start.profile!!.copy(remindersEnabled = true)))
+        tap("tab.profile")
+        tap("profile.test")
+        assertEquals(now.plusSeconds(60).toEpochMilli(), alarms.minOf { it.triggerAtMs })
+        fire(Alarms.TEST)
+        assertEquals("Los avisos te llegan bien", title(Alarms.ID_TEST))
+        runCatching { ui.onNodeWithTag("profile.battery").performScrollTo() }
+        shot("31-xiaomi")
+        tap("profile.autostart")
+    }
+
+    @Config(qualifiers = "es-rES-w800dp-h1280dp-xhdpi")
+    @Test fun tabletVertical() = tablet("32-tablet-vertical")
+
+    @Config(qualifiers = "es-rES-w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletHorizontal() = tablet("33-tablet-horizontal")
+
+    private fun tablet(name: String) {
+        open()
+        ui.onNodeWithTag("onboarding.name").performTextInput("Prueba")
+        shot("$name-bienvenida")
+        app.store.update { Sample.weekEight(Clock.now()) }
+        ui.waitForIdle()
+        shot("$name-hoy")
+        tap("tab.calendar")
+        shot("$name-calendario")
+        tap("tab.progress")
+        shot("$name-progreso")
+        tap("tab.today")
+        tap("today.start")
+        tap("session.start")
+        pass(65)
+        shot("$name-sesion")
     }
 
     @Test fun aprende() {

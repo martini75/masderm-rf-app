@@ -235,7 +235,7 @@ private fun SessionScreen(state: SessionState) {
     }
     BackHandler { state.closeTapped() }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.readable().statusBarsPadding().navigationBarsPadding()) {
         val function = state.player.currentBlock?.function
         TopBar(
             if (state.demo) "Práctica" else state.recipe.name,

@@ -81,7 +81,7 @@ def expect_notification(words, seconds):
             return print("aviso:", words, flush=True)
         time.sleep(2)
     shot("fallo")
-    raise SystemExit(f"No ha llegado el aviso «{words}». Hay: {notifications()}\n{shell(f'dumpsys alarm | grep -A3 {PKG}', check=False)}")
+    raise SystemExit(f"No ha llegado el aviso «{words}». Hay: {notifications()}\n{shell(f'dumpsys alarm | grep -A3 {PKG} | head -12', check=False)}")
 
 
 def alarms():
