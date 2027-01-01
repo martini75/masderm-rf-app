@@ -116,10 +116,23 @@ def kill():
         print("AVISO: Android no ha cerrado el proceso", flush=True)
 
 
+def ready():
+    """Espera a que Android haya arrancado del todo."""
+    for _ in range(60):
+        if shell("getprop sys.boot_completed", check=False).strip() == "1" and "package:" in shell("pm path android", check=False):
+            return time.sleep(8)
+        time.sleep(2)
+    raise SystemExit("El emulador no arranca")
+
+
 adb("root", check=False)
 time.sleep(3)
 adb("wait-for-device")
-shell("settings put global auto_time 0; setprop persist.sys.timezone Europe/Madrid; input keyevent WAKEUP; wm dismiss-keyguard", check=False)
+ready()
+# Teléfono en español y en hora de Madrid. El idioma obliga a reiniciar Android por dentro.
+shell("setprop persist.sys.locale es-ES; setprop persist.sys.timezone Europe/Madrid; setprop sys.boot_completed 0; stop; start")
+ready()
+shell("settings put global auto_time 0; input keyevent WAKEUP; wm dismiss-keyguard", check=False)
 adb("install", "-r", APK)
 adb("logcat", "-c", check=False)
 
