@@ -118,7 +118,7 @@ struct FeedbackSection: View {
                 Text("El que has usado en la sesión, del 1 al 3.")
             }
         }
-        Section("¿Cómo te has sentido?") {
+        Section("¿Qué tal ha ido la sesión?") {
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(1...5, id: \.self) { ratingButton($0) }
