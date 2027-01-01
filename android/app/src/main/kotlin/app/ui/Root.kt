@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
@@ -61,8 +62,9 @@ fun Root(app: MasdermApp) {
             LocalApp provides app, LocalContent provides content, LocalData provides data,
             LocalMoment provides moment, LocalWindows provides windows,
         ) {
-            // Las pruebas en el emulador encuentran los botones por su nombre interno.
-            Box(Modifier.fillMaxSize().background(LocalBrand.current.surface).semantics { testTagsAsResourceId = true }) {
+            // focusTarget: al volver a la app, Android 8 pone el cursor en el primer sitio que lo acepta. Así es el fondo y no un
+            // campo de texto, que abriría el teclado. testTagsAsResourceId: las pruebas en el emulador encuentran los botones por su nombre.
+            Box(Modifier.fillMaxSize().background(LocalBrand.current.surface).focusTarget().semantics { testTagsAsResourceId = true }) {
                 Box(Modifier.fillMaxSize().hiddenWhen(windows.open.isNotEmpty())) { if (data.profile == null) Onboarding() else Tabs() }
                 WindowHost(windows)
             }
