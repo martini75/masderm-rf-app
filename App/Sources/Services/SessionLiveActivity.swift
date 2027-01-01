@@ -32,16 +32,11 @@ final class SessionLiveActivity {
                                             content: content, pushType: nil))?.id
     }
 
-    /// Cierra la Live Activity. Al terminar la sesión se deja unos minutos en la pantalla bloqueada.
-    func end(final state: LiveSessionState?, immediately: Bool) async {
-        guard let activity = Self.find(activityID) else { return }
-        let content = state.map { ActivityContent(state: $0, staleDate: nil) }
-        await activity.end(content, dismissalPolicy: immediately ? .immediate : .after(.now.addingTimeInterval(10 * 60)))
-        activityID = nil
-    }
-
-    /// Cierra Live Activities que se quedaron abiertas (p. ej. si se cerró la app a la fuerza).
-    static func endOrphans() async {
+    /// Quita de la pantalla bloqueada la Live Activity de la sesión.
+    ///
+    /// Las quita todas y no solo la de `activityID`: nunca hay más de una sesión a la vez, y así tampoco
+    /// queda la de antes si la app se cerró a la fuerza y se ha retomado la sesión.
+    static func endAll() async {
         for activity in Activity<SessionActivityAttributes>.activities {
             await activity.end(nil, dismissalPolicy: .immediate)
         }

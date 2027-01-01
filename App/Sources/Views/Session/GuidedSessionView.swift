@@ -52,7 +52,14 @@ struct GuidedSessionView: View {
         _companion = State(initialValue: SessionCompanion(enabled: true))
     }
 
-    private var speed: Double { demo ? 20 : 1 }
+    private var speed: Double {
+        if demo { return 20 }
+        #if DEBUG
+        return UITestData.clockSpeed
+        #else
+        return 1
+        #endif
+    }
     private func now(_ date: Date) -> Double { date.timeIntervalSince(startedAt) * speed }
 
     var body: some View {

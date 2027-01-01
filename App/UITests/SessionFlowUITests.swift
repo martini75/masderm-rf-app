@@ -421,12 +421,47 @@ final class ScreenTourUITests: UITestCase {
         XCTAssertTrue(progress.exists, "La cuenta atrás no sale en la isla dinámica")
         XCUIDevice.shared.press(.home)
         sleep(2)
-        // El centro de notificaciones enseña la Live Activity igual que la pantalla bloqueada.
+        openNotificationCenter()
+        screenshot("l3 pantalla bloqueada", wholeScreen: true)
+        XCTAssertTrue(progress.exists, "La cuenta atrás no sale en la pantalla bloqueada")
+    }
+
+    /// Al terminar y registrar la sesión no queda su último paso en la pantalla bloqueada.
+    func testLiveActivitySeQuitaAlTerminarLaSesion() {
+        app.terminate()
+        app.launchArguments.append("-uitest-rapido")
+        app.launch()
+        completeOnboarding()
+        let start = app.buttons["today.start"]
+        (start.waitForExistence(timeout: 3) ? start : app.buttons["Hacer COOL"]).tap()
+        app.buttons["session.start"].tap()
+        dismissNotificationPrompt()
+        // Entre funciones, el minuto de apagado dura 1 segundo: se sigue siempre con «Continuar».
+        let save = app.buttons["Guardar"]
+        let next = app.buttons["Continuar"]
+        for _ in 0..<60 where !save.exists {
+            if next.exists { next.tap() }
+            sleep(1)
+        }
+        XCTAssertTrue(save.exists, "La sesión no ha llegado al registro")
+        app.buttons["session.close"].tap()
+        XCTAssertTrue(app.staticTexts["Sesión de hoy hecha"].waitForExistence(timeout: 5))
+
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        openNotificationCenter()
+        screenshot("l4 pantalla bloqueada al terminar", wholeScreen: true)
+        let step = XCUIApplication(bundleIdentifier: "com.apple.springboard").descendants(matching: .any)
+            .matching(NSPredicate(format: "label MATCHES '.*Función [0-9]+ de [0-9]+.*'")).firstMatch
+        XCTAssertFalse(step.exists, "El último paso sigue en la pantalla bloqueada")
+    }
+
+    /// El centro de notificaciones enseña la Live Activity igual que la pantalla bloqueada.
+    private func openNotificationCenter() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005))
             .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)))
         sleep(2)
-        screenshot("l3 pantalla bloqueada", wholeScreen: true)
-        XCTAssertTrue(progress.exists, "La cuenta atrás no sale en la pantalla bloqueada")
     }
 }
 

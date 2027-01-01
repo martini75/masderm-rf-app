@@ -91,6 +91,7 @@ cd MasdermKit && swift test
 - **Live Activity**: al pulsar «Empezar» aparece en la pantalla bloqueada y en la Dynamic Island la función,
   el nivel y la cuenta atrás de 4 minutos; al acabar, el minuto que queda antes del apagado automático.
   iOS cuenta los segundos solo, así que sigue bien aunque la app esté en segundo plano.
+  Se quita en cuanto la sesión termina en la app.
 - **Avisos durante la sesión**: notificaciones locales «urgentes» a los 2 minutos, al acabar cada función
   (con qué botón pulsar) y si el aparato se apaga solo. Con la app abierta solo suenan.
 - En el modo demo del tutorial no se crea Live Activity ni se programan avisos.
