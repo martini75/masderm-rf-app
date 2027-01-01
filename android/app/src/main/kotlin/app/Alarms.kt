@@ -71,6 +71,7 @@ class Alarms(private val context: Context) {
     /** Solo los avisos de la sesión en curso: es lo único que cambia mientras se usa el aparato. */
     fun syncSession(data: AppData, at: Moment = Clock.now()) {
         val open = data.openSession
+        if (open != null) hideReminder() // Ya se está haciendo: el «Hoy toca» sobra
         val alerts = open?.player?.upcomingAlerts(open.seconds(at.instant)).orEmpty().associateBy { it.kind }
         for (kind in SessionAlert.Kind.entries) {
             val alert = alerts[kind]
