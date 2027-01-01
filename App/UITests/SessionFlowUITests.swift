@@ -437,13 +437,13 @@ final class ScreenTourUITests: UITestCase {
         app.buttons["session.start"].tap()
         dismissNotificationPrompt()
         // Entre funciones, el minuto de apagado dura 1 segundo: se sigue siempre con «Continuar».
-        let save = app.buttons["Guardar"]
+        let register = app.switches["Rojez"]
         let next = app.buttons["Continuar"]
-        for _ in 0..<60 where !save.exists {
+        for _ in 0..<60 where !register.exists {
             if next.exists { next.tap() }
             sleep(1)
         }
-        XCTAssertTrue(save.exists, "La sesión no ha llegado al registro")
+        XCTAssertTrue(register.exists, "La sesión no ha llegado al registro")
         app.buttons["session.close"].tap()
         XCTAssertTrue(app.staticTexts["Sesión de hoy hecha"].waitForExistence(timeout: 5))
 
