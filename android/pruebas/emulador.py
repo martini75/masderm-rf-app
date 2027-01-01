@@ -68,6 +68,15 @@ def tap(tag=None, text=None, scroll=False):
     print("tocado", tag or text, flush=True)
 
 
+def keyboard():
+    """Espera al teclado: si se escribe mientras se abre, Android 16 repite la primera letra."""
+    for _ in range(20):
+        if "mInputShown=true" in shell("dumpsys input_method", check=False):
+            return time.sleep(2)
+        time.sleep(1)
+    print("AVISO: el teclado no ha salido", flush=True)
+
+
 def notifications():
     dump = shell("dumpsys notification --noredact")
     own = [r for r in re.split(r"(?=NotificationRecord\()", dump) if r.startswith("NotificationRecord(") and f"pkg={PKG}" in r[:400]]
@@ -143,6 +152,7 @@ adb("logcat", "-c", check=False)
 # Bienvenida y primer plan
 launch()
 tap("onboarding.name")
+keyboard()
 shell("input text Prueba")
 shell("input keyevent BACK")
 tap("onboarding.next")
