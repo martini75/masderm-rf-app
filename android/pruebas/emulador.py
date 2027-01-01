@@ -112,8 +112,12 @@ def kill():
     time.sleep(3)
     shell(f"am kill {PKG}")
     time.sleep(1)
+    # Android 8 no siempre hace caso a «am kill»: se cierra el proceso directamente.
     if shell(f"pidof {PKG}", check=False).strip():
-        print("AVISO: Android no ha cerrado el proceso", flush=True)
+        shell(f"kill -9 $(pidof {PKG})", check=False)
+        time.sleep(1)
+    if shell(f"pidof {PKG}", check=False).strip():
+        raise SystemExit("No se ha podido cerrar la app")
 
 
 def ready():
