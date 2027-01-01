@@ -295,6 +295,18 @@ final class PlanResultUITests: UITestCase {
     func testCompletarElPlanYEmpezarMantenimiento() {
         launch("ultima")
         tap("today.alreadyDone")
+        // El nivel del aparato y la valoración se preguntan por separado, y la valoración no lleva números.
+        // Lo que no se ve puede no existir: cada cosa se busca cuando le toca estar en pantalla.
+        let level = app.descendants(matching: .any)["feedback.level"].firstMatch
+        for _ in 0..<4 where !level.exists { app.swipeUp() }
+        XCTAssertTrue(level.exists)
+        let good = app.buttons["feedback.comfort.5"]
+        for _ in 0..<4 where !(good.exists && good.isHittable) { app.swipeUp() }
+        XCTAssertEqual(good.label, "Muy agradable")
+        good.tap()
+        XCTAssertTrue(good.isSelected)
+        sleep(1)
+        screenshot("r1 registro")
         tap("past.save")
         XCTAssertTrue(app.staticTexts["closing.completed"].waitForExistence(timeout: 10))
         sleep(1)
