@@ -143,19 +143,6 @@ jobs:
         if: always()
         run: xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/capturas || true
 
-      - name: Captura temporal en el registro
-        if: always()
-        run: |
-          for f in $(python3 -c "
-          import json
-          for t in json.load(open('build/capturas/manifest.json')):
-              for a in t['attachments']:
-                  n=a['suggestedHumanReadableName']
-                  if n.startswith(('r1','5 reg')): print(a['exportedFileName'])"); do
-            sips -Z 1400 -s format jpeg "build/capturas/$f" --out /tmp/x.jpg >/dev/null
-            echo "CAPTURA $(base64 -i /tmp/x.jpg | tr -d '\n')"
-          done
-
       - name: Subir capturas y registro
         if: always()
         uses: actions/upload-artifact@v4
