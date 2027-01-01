@@ -88,3 +88,17 @@ jobs:
           name: capturas-api-${{ matrix.api }}
           path: capturas
           retention-days: 14
+      - name: Capturas en el registro (reducidas, en base64) para revisarlas sin descargar el zip
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, io, pathlib
+          from PIL import Image
+          for f in sorted(pathlib.Path("capturas").glob("*.png")):
+              img = Image.open(f).convert("RGB")
+              img.thumbnail((720, 1600))
+              out = io.BytesIO()
+              img.save(out, "JPEG", quality=80)
+              print(f"CAPTURA {f.stem} {base64.b64encode(out.getvalue()).decode()}")
+          PY

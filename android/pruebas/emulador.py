@@ -166,6 +166,7 @@ expect_notification("Hoy toca", 60)
 shell("cmd statusbar expand-notifications")
 shot("recordatorio")
 shell("cmd statusbar collapse")
+time.sleep(4)  # Hasta que el panel termina de cerrarse, el primer toque se lo queda él
 
 # Sesión: el aviso de los 2 minutos llega con la app cerrada y la cuenta atrás sigue a la vista
 launch()
@@ -179,6 +180,7 @@ expect_notification("mitad", 135)
 shell("cmd statusbar expand-notifications")
 shot("aviso-de-la-sesion")
 shell("cmd statusbar collapse")
+time.sleep(4)  # Hasta que el panel termina de cerrarse, el primer toque se lo queda él
 launch()
 tap("today.resume", scroll=True)
 time.sleep(1)
