@@ -52,7 +52,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // Sube de uno en uno con cada instalador que se reparte: Android no deja instalar uno más antiguo encima.
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.1"
     }
 
