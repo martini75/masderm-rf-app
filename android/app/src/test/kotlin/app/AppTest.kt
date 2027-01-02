@@ -13,6 +13,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -143,11 +144,19 @@ class AppTest {
             tap("session.confirm")
             pass(241)
         }
+        // El nivel del aparato y la valoración se preguntan por separado, y la valoración no lleva números.
+        ui.onNodeWithText("Nivel del aparato", ignoreCase = true).assertExists()
+        ui.onNodeWithText("Nivel 1").assertExists()
+        ui.onNodeWithContentDescription("Muy agradable").assertExists()
+        ui.onNodeWithText("5").assertDoesNotExist()
+        tap("feedback.comfort.5")
         shot("10-registro")
         tap("session.save")
         assertNull(data.openSession)
         assertNull(notes.getNotification(Alarms.ID_LIVE))
         assertEquals(1200, data.logs.single().totalSeconds)
+        assertEquals(5, data.logs.single().feedback.comfort)
+        assertEquals(1, data.logs.single().feedback.level)
         assertEquals(monday, data.plan?.startedOn)
         ui.onNodeWithText("Sesión de hoy hecha").assertExists()
         // Una al día, y mañana descanso de radiofrecuencia.
@@ -225,7 +234,12 @@ class AppTest {
         ui.onNodeWithText("Sesión aplazada").assertExists()
         tap("postpone.undo")
         tap("today.alreadyDone")
+        ui.onNodeWithText("Nivel del aparato", ignoreCase = true).assertExists()
         shot("15-ya-la-he-hecho")
+        // Solo con COOL no hay nivel que preguntar.
+        val blocks = data.plan!!.session(monday)!!.recipe.blocks
+        blocks.indices.filter { blocks[it].function.hasLevels }.forEach { tap("past.function.$it") }
+        ui.onNodeWithText("Nivel del aparato", ignoreCase = true).assertDoesNotExist()
         tap("past.save")
         assertEquals(1, data.logs.size)
     }

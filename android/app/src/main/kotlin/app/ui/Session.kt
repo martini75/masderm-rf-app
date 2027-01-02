@@ -4,6 +4,8 @@ import android.media.RingtoneManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,11 +13,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -35,8 +39,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -401,26 +412,57 @@ private fun Register(state: SessionState) {
         if (applied.sumOf { it.seconds } < state.recipe.totalSeconds) {
             FormSection("Sesión parcial") { for (b in applied) ValueRow(b.function.displayName, timeString(b.seconds.toDouble())) }
         }
-        FeedbackSection(state.feedback, { state.feedback = it }, state.note) { state.note = it }
+        FeedbackSection(state.feedback, { state.feedback = it }, state.note, applied.any { it.function.hasLevels }) { state.note = it }
         PrimaryButton("Guardar", "session.save") { state.save() }
         Gray("Mañana, protección solar. Limpia el cabezal con un paño húmedo.", footnote = true)
     }
 }
 
-/** Preguntas de después de la sesión (menos de 15 s). */
+private val ratings = listOf("😣" to "Incómoda", "🙁" to "Algo incómoda", "😐" to "Normal", "🙂" to "Agradable", "😊" to "Muy agradable")
+
+/**
+ * Preguntas de después de la sesión (menos de 15 s). El nivel es lo que marcaba el aparato; la valoración, lo que ha
+ * notado la usuaria. Van en apartados distintos, y la valoración sin números, para no confundirlos.
+ * COOL no tiene niveles: si es lo único que se ha hecho, [asksLevel] es falso y no se pregunta.
+ */
 @Composable
-fun FeedbackSection(feedback: SessionFeedback, onChange: (SessionFeedback) -> Unit, note: String, onNote: (String) -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FormSection("¿Cómo ha ido?") {
-            StepperRow("Nivel usado: ${feedback.level}", feedback.level, DeviceSpec.levels) { onChange(feedback.copy(level = it)) }
-            Txt("Sensación", Type.footnote, Modifier.padding(vertical = 6.dp), LocalBrand.current.gray)
-            Segments((1..5).toList(), feedback.comfort, { "$it" }) { onChange(feedback.copy(comfort = it)) }
-            ToggleRow("Rojez", feedback.redness, "feedback.redness") { onChange(feedback.copy(redness = it)) }
-            ToggleRow("Calor", feedback.heat, "feedback.heat") { onChange(feedback.copy(heat = it)) }
-            ToggleRow("Picor", feedback.itching, "feedback.itching") { onChange(feedback.copy(itching = it)) }
+fun FeedbackSection(
+    feedback: SessionFeedback, onChange: (SessionFeedback) -> Unit, note: String, asksLevel: Boolean, onNote: (String) -> Unit,
+) = Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    if (asksLevel) {
+        FormSection("Nivel del aparato", "El que has usado en la sesión, del 1 al 3.") {
+            StepperRow("Nivel ${feedback.level}", feedback.level, DeviceSpec.levels) { onChange(feedback.copy(level = it)) }
         }
-        InputField(note, "Nota (opcional)", "feedback.note", onNote)
     }
+    FormSection("¿Qué tal ha ido la sesión?") {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+            for (value in 1..5) RatingButton(value, feedback.comfort == value, Modifier.weight(1f)) { onChange(feedback.copy(comfort = value)) }
+        }
+        Txt(
+            ratings[feedback.comfort - 1].second, Type.callout,
+            Modifier.fillMaxWidth().padding(vertical = 8.dp).clearAndSetSemantics {}, weight = FontWeight.SemiBold, align = TextAlign.Center,
+        )
+    }
+    FormSection("¿Has notado algo en la piel?") {
+        ToggleRow("Rojez", feedback.redness, "feedback.redness") { onChange(feedback.copy(redness = it)) }
+        ToggleRow("Calor", feedback.heat, "feedback.heat") { onChange(feedback.copy(heat = it)) }
+        ToggleRow("Picor", feedback.itching, "feedback.itching") { onChange(feedback.copy(itching = it)) }
+    }
+    InputField(note, "Nota (opcional)", "feedback.note", onNote)
+}
+
+@Composable
+private fun RatingButton(value: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val brand = LocalBrand.current
+    val (face, text) = ratings[value - 1]
+    Box(
+        modifier.clip(brand.shape).background(if (selected) brand.coral.copy(alpha = 0.15f) else Color.White)
+            .border(if (selected) 2.dp else 1.dp, if (selected) brand.coral else brand.gray.copy(alpha = 0.3f), brand.shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick).testTag("feedback.comfort.$value")
+            .semantics { contentDescription = text }.heightIn(min = 48.dp),
+        Alignment.Center,
+    ) { Txt(face, Type.title2, Modifier.alpha(if (selected) 1f else 0.55f).clearAndSetSemantics {}) }
+}
 
 // «Ya la he hecho»
 
@@ -458,7 +500,7 @@ private fun PastSession(session: ScheduledSession, close: () -> Unit) {
                 ToggleRow(block.function.displayName, i in done, "past.function.$i") { done = if (it) done + i else done - i }
             }
         }
-        FeedbackSection(feedback, { feedback = it }, note) { note = it }
+        FeedbackSection(feedback, { feedback = it }, note, done.any { session.recipe.blocks[it].function.hasLevels }) { note = it }
         PrimaryButton("Guardar", "past.save", done.isNotEmpty() && !taken) {
             val blocks = done.sorted().map { i -> session.recipe.blocks[i].let { AppliedBlock(it.function, it.seconds) } }
             // La hora exacta no se sabe: las 21:00 caen siempre dentro de esa noche.
