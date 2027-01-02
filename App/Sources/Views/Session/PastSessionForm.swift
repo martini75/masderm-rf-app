@@ -63,7 +63,8 @@ struct PastSessionForm: View {
                 } footer: {
                     Text("Marca también la que se quedó casi terminada. Cada una cuenta 4 minutos.")
                 }
-                FeedbackSection(feedback: $feedback, note: $note)
+                FeedbackSection(feedback: $feedback, note: $note,
+                                asksLevel: done.contains { session.recipe.blocks[$0].function.hasLevels })
                 Section {
                     Button("Guardar") { save() }
                         .buttonStyle(.brandPrimary)
@@ -93,22 +94,64 @@ struct PastSessionForm: View {
     }
 }
 
-/// Preguntas de después de la sesión (menos de 15 s).
+/// Preguntas de después de la sesión (menos de 15 s). El nivel es lo que marcaba el aparato; la valoración,
+/// lo que ha notado la usuaria. Van en apartados distintos, y la valoración sin números, para no confundirlos.
 struct FeedbackSection: View {
+    @Environment(\.brand) private var brand
     @Binding var feedback: SessionFeedback
     @Binding var note: String
+    /// COOL no tiene niveles: si es lo único que se ha hecho, no se pregunta.
+    let asksLevel: Bool
+
+    private static let ratings: [(face: String, text: String)] = [
+        ("😣", "Incómoda"), ("🙁", "Algo incómoda"), ("😐", "Normal"), ("🙂", "Agradable"), ("😊", "Muy agradable"),
+    ]
 
     var body: some View {
-        Section("¿Cómo ha ido?") {
-            Stepper("Nivel usado: \(feedback.level)", value: $feedback.level, in: DeviceSpec.levels)
-            Picker("Sensación", selection: $feedback.comfort) {
-                ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
+        if asksLevel {
+            Section {
+                Stepper("Nivel \(feedback.level)", value: $feedback.level, in: DeviceSpec.levels)
+                    .accessibilityIdentifier("feedback.level")
+            } header: {
+                Text("Nivel del aparato")
+            } footer: {
+                Text("El que has usado en la sesión, del 1 al 3.")
             }
-            .pickerStyle(.segmented)
+        }
+        Section("¿Qué tal ha ido la sesión?") {
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach(1...5, id: \.self) { ratingButton($0) }
+                }
+                Text(Self.ratings[feedback.comfort - 1].text)
+                    .font(brand.font(.callout, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 6)
+        }
+        Section("¿Has notado algo en la piel?") {
             Toggle("Rojez", isOn: $feedback.redness)
             Toggle("Calor", isOn: $feedback.heat)
             Toggle("Picor", isOn: $feedback.itching)
             TextField("Nota (opcional)", text: $note)
         }
+    }
+
+    private func ratingButton(_ value: Int) -> some View {
+        let selected = feedback.comfort == value
+        return Button { feedback.comfort = value } label: {
+            Text(Self.ratings[value - 1].face)
+                .font(.title2)
+                .opacity(selected ? 1 : 0.55)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(selected ? brand.coral.opacity(0.15) : .clear)
+                .overlay(RoundedRectangle(cornerRadius: brand.radius)
+                    .stroke(selected ? brand.coral : brand.inkSecondary.opacity(0.3), lineWidth: selected ? 2 : 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Self.ratings[value - 1].text)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("feedback.comfort.\(value)")
     }
 }

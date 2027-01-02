@@ -287,7 +287,8 @@ struct GuidedSessionView: View {
                     }
                 }
             }
-            FeedbackSection(feedback: $feedback, note: $note)
+            FeedbackSection(feedback: $feedback, note: $note,
+                            asksLevel: applied.contains { $0.function.hasLevels })
             Section {
                 Button("Guardar") { save() }.buttonStyle(.brandPrimary)
             } footer: {
