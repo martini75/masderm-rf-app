@@ -13,7 +13,7 @@ struct MasdermRFApp: App {
     init() {
         NotificationService.shared.activate()
         // Si la app se cerró a la fuerza en mitad de una sesión, no dejar la Live Activity colgada.
-        Task { await SessionLiveActivity.endOrphans() }
+        Task { await SessionLiveActivity.endAll() }
     }
 
     var body: some Scene {

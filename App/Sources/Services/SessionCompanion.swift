@@ -25,7 +25,8 @@ final class SessionCompanion {
         enqueue { [live, notifications] in
             if state.stage == .finished {
                 await notifications.cancelSessionAlerts()
-                await live.end(final: state, immediately: false)
+                // La app ya está pidiendo el registro: en la pantalla bloqueada no queda nada que hacer.
+                await SessionLiveActivity.endAll()
             } else {
                 await live.sync(state, sessionName: name)
                 // La primera vez pide permiso; después solo comprueba.
@@ -38,9 +39,9 @@ final class SessionCompanion {
     /// La usuaria cierra la sesión antes de terminar.
     func close() {
         guard enabled else { return }
-        enqueue { [live, notifications] in
+        enqueue { [notifications] in
             await notifications.cancelSessionAlerts()
-            await live.end(final: nil, immediately: true)
+            await SessionLiveActivity.endAll()
         }
     }
 

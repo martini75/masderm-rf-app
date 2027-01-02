@@ -6,6 +6,9 @@ import PlanEngine
 /// Datos de ejemplo para las pruebas de interfaz. No existe en la versión que se publica.
 @MainActor
 enum UITestData {
+    /// Con `-uitest-rapido` el reloj de la sesión va 60 veces más rápido: una función dura 4 segundos.
+    static var clockSpeed: Double { ProcessInfo.processInfo.arguments.contains("-uitest-rapido") ? 60 : 1 }
+
     /// Con `-uitest-planes`: Iniciación completada, Oficial en pausa y Firmeza en curso, con 2 noches de COOL.
     static func seedPlansIfAsked(in context: ModelContext) {
         let arguments = ProcessInfo.processInfo.arguments

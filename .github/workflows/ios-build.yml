@@ -112,7 +112,24 @@ jobs:
           # El primer arranque del simulador tarda: se espera antes de probar.
           xcrun simctl bootstatus "$UDID" -b
           set -o pipefail
-          xcodebuild test \
+          xcodebuild build-for-testing \
+            -project MasdermRF.xcodeproj \
+            -scheme MasdermRF \
+            -destination "id=$UDID" \
+            -derivedDataPath build/ui \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/ui-compilar.log | grep -E "error:|\*\*"
+          # Recién creado, el simulador tarda en poder abrir la app y las primeras pruebas fallaban en `launch`.
+          # Se abre hasta que se mantiene en marcha; no cuenta como prueba ni repite las que fallen.
+          APP=build/ui/Build/Products/Debug-iphonesimulator/MasdermRF.app
+          ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+          xcrun simctl install "$UDID" "$APP"
+          for i in $(seq 10); do
+            if xcrun simctl launch "$UDID" "$ID" && sleep 10 && xcrun simctl terminate "$UDID" "$ID"; then break; fi
+            sleep 10
+          done
+          xcrun simctl uninstall "$UDID" "$ID"
+          xcodebuild test-without-building \
             -project MasdermRF.xcodeproj \
             -scheme MasdermRF \
             -destination "id=$UDID" \
@@ -122,10 +139,9 @@ jobs:
             -skip-testing:MasdermRFUITests/OpenFromReminderUITests \
             -derivedDataPath build/ui \
             -resultBundlePath build/ui.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
             | tee build/ui.log | grep -E "error:|Test Case|TEST|\*\*"
           # Las pruebas anteriores rechazan el permiso de avisos: al desinstalar se vuelve a preguntar.
-          xcrun simctl uninstall "$UDID" "$(plutil -extract CFBundleIdentifier raw build/ui/Build/Products/Debug-iphonesimulator/MasdermRF.app/Info.plist)"
+          xcrun simctl uninstall "$UDID" "$ID"
           xcodebuild test-without-building \
             -project MasdermRF.xcodeproj \
             -scheme MasdermRF \
